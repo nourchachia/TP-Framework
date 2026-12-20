@@ -1,0 +1,24 @@
+@model Movie
+@{ ViewData["Title"] = Model.Name; }
+
+<style>
+    .movie-details { max-width: 800px; margin: 0 auto; }
+    .movie-details-content { display: flex; gap: 25px; align-items: flex-start; }
+    .movie-poster { width: 240px; height: 320px; border: 1px solid #dee2e6; border-radius: 5px; object-fit: cover; }
+    .movie-info { flex: 1; border: 1px solid #dee2e6; border-radius: 5px; padding: 15px; }
+    .movie-info p { margin-bottom: 5px; }
+</style>
+
+<div class="movie-details">
+    <h2 class="mb-4">Détails du Film</h2>
+
+    <div class="movie-details-content">
+        <img src="~/images/affiche.svg" alt="@Model.Name" class="movie-poster" />
+        <div class="movie-info">
+            <p><strong>ID:</strong> @Model.Id</p>
+            <p><strong>Nom:</strong> @Model.Name</p>
+        </div>
+    </div>
+
+    <p class="mt-4"><a asp-action="Index">Retour à la liste</a></p>
+</div>
