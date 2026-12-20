@@ -4,3 +4,9 @@ obj/
 .vscode/
 *.user
 *.suo
+
+# LaTeX
+compte-rendu/*.aux
+compte-rendu/*.log
+compte-rendu/*.out
+compte-rendu/*.toc

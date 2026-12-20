@@ -1,0 +1,337 @@
+\documentclass[11pt,a4paper]{article}
+
+\PassOptionsToPackage{obeyspaces,spaces}{url}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{charter}
+\usepackage[scaled=0.92]{inconsolata}
+\usepackage{microtype}
+\usepackage[a4paper,margin=2.3cm,headheight=15pt]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{needspace}
+\usepackage[hidelinks]{hyperref}
+
+\hypersetup{
+  pdftitle={Compte rendu du TP4},
+  pdfauthor={Nour Chachia, Abdelaziz Mseddi, Badis Bouali, Oussema Ben Arfa, Seifeddine Bhiri, Mohamed Amine Kallel}
+}
+
+\graphicspath{{../captures/}{./}}
+
+% Couleurs du logo
+\definecolor{rouge}{HTML}{7F0A0C}
+\definecolor{bleu}{HTML}{263B4A}
+\definecolor{sable}{HTML}{BD9A62}
+\definecolor{fond}{HTML}{F7F5F1}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlength{\emergencystretch}{3em}
+
+\titleformat{\section}{\Large\bfseries\color{rouge}}{}{0pt}{}[{\color{sable}\titlerule[1pt]}]
+\titleformat{\subsection}{\large\bfseries\color{bleu}}{}{0pt}{}
+\titlespacing*{\subsection}{0pt}{14pt}{4pt}
+\setcounter{secnumdepth}{0}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{bleu}Compte rendu du TP4}
+\fancyhead[R]{\small\color{bleu}INSAT, GL3}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{fond},
+  frame=leftline, framerule=2pt, rulecolor=\color{sable},
+  framesep=8pt, xleftmargin=12pt,
+  breaklines=true, columns=fullflexible, keepspaces=true,
+  upquote=true, showstringspaces=false,
+  aboveskip=8pt, belowskip=8pt
+}
+\lstdefinestyle{sql}{language=SQL, keywordstyle=\color{rouge}\bfseries,
+  morekeywords={OFFSET,ROWS,FETCH,NEXT,ONLY,OUTPUT}, deletekeywords={Name,ID}}
+
+\DeclareUrlCommand\code{\urlstyle{tt}}
+\captionsetup{font=small, labelformat=empty, justification=raggedright, singlelinecheck=false, position=top, skip=3pt}
+
+% Deux captures cote a cote
+\newcommand{\capture}[2]{%
+  \begin{minipage}[t]{0.485\textwidth}
+    \raggedright\small #2\\[3pt]
+    \setlength{\fboxsep}{0pt}\color{sable}\fbox{\includegraphics[width=\dimexpr\linewidth-2\fboxrule]{#1}}
+  \end{minipage}}
+
+\begin{document}
+
+% ---------------------------------------------------------------- Page de garde
+\begin{titlepage}
+  \centering
+  {\large Institut National des Sciences Appliquées et de Technologie\par}
+  \vspace{1.1cm}
+  \includegraphics[width=5.6cm]{insat.png}\par
+  \vspace{1.3cm}
+  {\large Frameworks de développement\par}
+  \vspace{0.9cm}
+  {\color{sable}\rule{\textwidth}{1.2pt}\par}
+  \vspace{0.7cm}
+  {\Huge\bfseries\color{rouge} Compte rendu du TP4\par}
+  \vspace{0.5cm}
+  {\Large\color{bleu} Architecture en couches, Repository générique\\[4pt] et Identity\par}
+  \vspace{0.6cm}
+  {\color{sable}\rule{\textwidth}{1.2pt}\par}
+  \vspace{1.4cm}
+  {\large\bfseries\color{bleu} Réalisé par\par}
+  \vspace{0.4cm}
+  {\large
+  \begin{tabular}{c@{\hspace{1.6cm}}c}
+    Nour Chachia      & Abdelaziz Mseddi \\[5pt]
+    Badis Bouali      & Oussema Ben Arfa \\[5pt]
+    Seifeddine Bhiri  & Mohamed Amine Kallel
+  \end{tabular}\par}
+  \vfill
+  {\large GL3\par}
+  \vspace{0.2cm}
+  {Année universitaire 2026--2027\par}
+\end{titlepage}
+
+% ---------------------------------------------------------------- Sommaire
+\setcounter{page}{2}
+{\setlength{\parskip}{1pt}\tableofcontents}
+
+\vspace{1cm}
+\textbf{Code source et réponses détaillées :}\\
+\url{https://github.com/nourchachia/TP-Framework/tree/TP4}
+\newpage
+
+% ---------------------------------------------------------------- Partie I
+\section{Partie I : services et repositories}
+
+\subsection{Q1. InvalidOperationException à la résolution du repository}
+
+\begin{lstlisting}
+Unable to resolve service for type 'Microsoft.EntityFrameworkCore.DbContext'
+while attempting to activate 'GenericRepository`1[AspCoreFirstApp.Models.Rental]'.
+\end{lstlisting}
+
+\code{GenericRepository<T>} demande un \code{DbContext}, mais \code{AddDbContext} enregistre seulement \code{CatalogDbContext} et \code{RentalDbContext}. Enregistrer \code{DbContext} ne suffirait pas : un seul contexte serait choisi pour toutes les entités, alors que chacune appartient à une base précise.
+
+\textbf{Solution :} \code{CatalogRepository<T>} et \code{RentalRepository<T>} héritent du générique et reçoivent le bon contexte. \code{Program.cs} relie chaque entité au sien :
+
+\begin{lstlisting}
+builder.Services.AddScoped<IGenericRepository<Genre>, CatalogRepository<Genre>>();
+builder.Services.AddScoped<IGenericRepository<Rental>, RentalRepository<Rental>>();
+\end{lstlisting}
+
+\textbf{Alternative :} \code{IGenericRepository<T, TContext>} demande une seule ligne d'enregistrement, mais oblige les services à connaître le contexte. Nous préférons une ligne par entité et des services indépendants du contexte.
+
+\subsection{Q2. Où appeler SaveChangesAsync ?}
+
+Dans le service, car c'est lui qui connaît l'opération complète. Dans chaque méthode du repository, deux modifications liées ne pourraient plus être enregistrées ensemble. Une classe Unit of Work serait utile si un service modifiait plusieurs repositories du même contexte, ce qui n'est pas le cas ici, et elle ne rendrait pas atomique une écriture sur deux bases.
+
+\subsection{Q3. IReviewRepository n'hérite pas de IGenericRepository<T>}
+
+L'interface générique est conçue pour EF Core. \code{SaveChangesAsync} et \code{Update} supposent un contexte qui suit les modifications, alors que MongoDB écrit immédiatement. \code{Query()} est utilisée avec \code{Include} et \code{ToListAsync} d'EF Core, qui ne fonctionnent pas sur une collection MongoDB. Il faudrait aussi écrire des méthodes jamais utilisées.
+
+\subsection{SQL de la requête 4}
+
+Films disponibles d'un genre, avec tri et pagination. SQL obtenu avec \code{ToQueryString()} :
+
+\begin{lstlisting}[style=sql]
+SELECT [m0].[Id], [m0].[GenreId], [m0].[IsAvailable], [m0].[Name], [g].[Id], [g].[Name]
+FROM (
+    SELECT [m].[Id], [m].[GenreId], [m].[IsAvailable], [m].[Name]
+    FROM [Movies] AS [m]
+    WHERE [m].[GenreId] = @genreId AND [m].[IsAvailable] = CAST(1 AS bit)
+    ORDER BY [m].[Name], [m].[Id]
+    OFFSET @p ROWS FETCH NEXT @p2 ROWS ONLY
+) AS [m0]
+INNER JOIN [Genres] AS [g] ON [m0].[GenreId] = [g].[Id]
+ORDER BY [m0].[Name], [m0].[Id]
+\end{lstlisting}
+
+\code{Skip} devient \code{OFFSET} et \code{Take} devient \code{FETCH NEXT}. Avec un \code{ToListAsync()} placé trop tôt, le SQL n'a plus ni filtre, ni tri, ni pagination :
+
+\begin{lstlisting}[style=sql]
+SELECT [m].[Id], [m].[GenreId], [m].[IsAvailable], [m].[Name], [g].[Id], [g].[Name]
+FROM [Movies] AS [m]
+INNER JOIN [Genres] AS [g] ON [m].[GenreId] = [g].[Id]
+\end{lstlisting}
+
+Le résultat affiché est le même, mais tous les films sont chargés en mémoire. Une requête \code{IQueryable} a une exécution différée : elle part au moment du \code{ToListAsync()}. Tout ce qui vient après est exécuté en mémoire.
+
+\subsection{Q4. Historique sur deux contextes}
+
+\begin{lstlisting}
+Cannot use multiple context instances within a single query execution.
+\end{lstlisting}
+
+Un \code{DbContext} a son propre modèle et sa propre connexion, donc EF Core ne peut pas traduire un \code{join} entre deux contextes en un seul SQL. \code{GetRentalHistoryAsync} fait deux requêtes : les locations du client, puis tous les titres en une fois.
+
+\begin{lstlisting}[style=sql]
+SELECT [r].[Id], [r].[CustomerId], [r].[MovieId], [r].[RentedAt]
+FROM [rental].[Rentals] AS [r]
+WHERE [r].[CustomerId] = @customerId
+ORDER BY [r].[RentedAt] DESC
+
+SELECT [m].[Id], [m].[GenreId], [m].[IsAvailable], [m].[Name]
+FROM [Movies] AS [m]
+WHERE [m].[Id] IN (@ids1, @ids2, @ids3)
+\end{lstlisting}
+
+Cela évite le « N+1 » : chercher chaque titre séparément donnerait 101 requêtes pour 100 locations.
+
+\subsection{Q5. MovieService en singleton}
+
+Le singleton garderait le premier \code{DbContext} reçu jusqu'à l'arrêt de l'application : c'est une \emph{captive dependency}. En développement, l'application refuse de démarrer :
+
+\begin{lstlisting}
+Cannot consume scoped service 'AspCoreFirstApp.Repositories.IMovieRepository'
+from singleton 'AspCoreFirstApp.Services.IMovieService'.
+\end{lstlisting}
+
+En production, cette vérification est désactivée et toutes les requêtes partagent le même contexte. Avec 20 utilisateurs simultanés, 56 requêtes sur 60 ont échoué (\code{A second operation was started on this context instance}). Avec \code{AddScoped}, les 60 ont réussi.
+
+% ---------------------------------------------------------------- Partie II
+\section{Partie II : Identity}
+
+\subsection{Q6. Où placer Identity ?}
+
+Dans un troisième contexte, \code{AppIdentityDbContext}, avec sa propre base. Le catalogue gère les films, la base de location gère les clients, et Identity gère les comptes, les mots de passe et les rôles. Les données sensibles sont isolées et les migrations restent indépendantes. \code{CustomerId} est un simple \code{int?}, car SQL Server n'accepte pas de clé étrangère vers une autre base.
+
+\begin{figure}[H]
+  \centering
+  \caption{Tables \texttt{AspNet*} créées par la migration, et colonnes \texttt{City} et \texttt{CustomerId} ajoutées à \texttt{AspNetUsers} :}
+  \includegraphics[width=0.74\textwidth]{tables-identity.png}
+\end{figure}
+
+\subsection{Q7. Inverser UseAuthentication et UseAuthorization}
+
+La connexion réussit, mais toutes les pages protégées renvoient \code{302} vers la connexion, même pour l'administrateur. L'autorisation est vérifiée avant la lecture du cookie, donc l'utilisateur est vu comme anonyme. Il n'y a aucun message d'erreur.
+
+\subsection{Q8. Inscription sur deux bases}
+
+Si la création du client échoue, il reste un utilisateur sans client. Avec la \textbf{compensation}, on supprime l'utilisateur, mais si l'application s'arrête avant, le compte reste inutilisable. Avec la \textbf{création paresseuse}, on garde l'utilisateur et le client est créé à la première location.
+
+Nous avons choisi la création paresseuse. \code{GetOrCreateCustomerIdAsync} est appelée à l'inscription, puis à chaque location. Test avec la table \code{Customers} renommée pendant l'inscription : le compte est créé avec \code{CustomerId = NULL}, puis le client est créé à la première location, une fois la table remise.
+
+\subsection{Mot de passe de l'administrateur}
+
+Il est lu avec \code{config["Admin:Password"]}. La valeur vient des User Secrets en développement, ou de la variable d'environnement \code{Admin__Password}. Elle n'est jamais dans le dépôt.
+
+\needspace{6cm}
+\subsection{Q9. Non connecté ou mauvais rôle}
+
+Réponses observées pour \code{GET /Genre/Create} :
+
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+  \toprule
+  \textbf{Utilisateur} & \textbf{Réponse} \\
+  \midrule
+  Non connecté & \texttt{302} vers \texttt{/Identity/Account/Login?ReturnUrl=\%2FGenre\%2FCreate} \\
+  Connecté sans le rôle Admin & \texttt{302} vers \texttt{/Identity/Account/AccessDenied?ReturnUrl=\%2FGenre\%2FCreate} \\
+  Administrateur & \texttt{200} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+Les deux premiers cas correspondent à \code{401} et \code{403}. L'authentification par cookie les remplace par des redirections.
+
+\subsection{Q10. Concurrence}
+
+A et B lisent tous les deux \code{IsAvailable = 1}, puis chacun écrit \code{0} et ajoute sa location. Sans protection, nous avons bien obtenu deux locations du film 3 :
+
+\begin{lstlisting}
+Id|MovieId|CustomerId|RentedAt
+1 |3      |3         |2026-12-20 11:51:09.9069665
+2 |3      |4         |2026-12-20 11:51:09.9071091
+\end{lstlisting}
+
+La protection est \code{.IsConcurrencyToken()} sur \code{IsAvailable}, l'équivalent de \code{[ConcurrencyCheck]}. L'ancienne valeur est ajoutée dans le \code{WHERE} :
+
+\begin{lstlisting}[style=sql]
+UPDATE [Movies] SET [IsAvailable] = @p0 OUTPUT 1
+WHERE [Id] = @p1 AND [IsAvailable] = @p2;
+\end{lstlisting}
+
+EF Core lève une \code{DbUpdateConcurrencyException} pour le deuxième client, car aucune ligne n'est modifiée. Le service affiche « Ce film vient d'être loué par un autre client. » et n'ajoute pas de location. On ne réessaie pas, car le film n'est plus disponible.
+
+\subsection{Q11. Sécurité}
+
+Si \code{Details(int id)} cherche la location seulement avec son Id, un client connecté qui change le numéro dans l'URL lit la location d'un autre (\code{200}). C'est une vulnérabilité \textbf{IDOR} (\emph{Insecure Direct Object Reference}), classée dans \emph{Broken Access Control} par l'OWASP. La correction est dans le service :
+
+\begin{lstlisting}
+_rentals.FindAsync(r => r.Id == rentalId && r.CustomerId == customerId)
+\end{lstlisting}
+
+L'autre client reçoit maintenant \code{404}. \code{customerId} vient du compte connecté, jamais de l'URL.
+
+% ---------------------------------------------------------------- Partie III
+\newpage
+\section{Partie III : scénario}
+
+\capture{01-catalogue-anonyme.jpg}{\textbf{1.} Anonyme ouvre le catalogue : pas de lien « Mes locations »}\hfill
+\capture{02-redirection-connexion.jpg}{\textbf{2.} Anonyme tente \texttt{/Rental/MesLocations} : redirection vers la connexion}
+
+\vspace{8pt}
+\capture{03-inscription.jpg}{\textbf{3.} Inscription avec ville}\hfill
+\begin{minipage}[t]{0.485\textwidth}
+\raggedright\small \textbf{3 (suite).} Utilisateur et client créés, reliés par \texttt{CustomerId}
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize]
+CinemaIdentityDb
+Email              City  CustomerId
+sarra@example.com  Sfax  3
+
+CinemaRentalDb
+Id  Name         Email
+3   Sarra Mejri  sarra@example.com
+\end{lstlisting}
+\end{minipage}
+
+\vspace{8pt}
+\capture{04-location.jpg}{\textbf{4.} Client loue un film disponible}\hfill
+\capture{04-film-indisponible.jpg}{\textbf{4 (suite).} Inception est maintenant indisponible}
+
+\vspace{8pt}
+\capture{05-deja-loue.jpg}{\textbf{5.} Même client loue le même film depuis un deuxième onglet : refus}\hfill
+\capture{06-acces-refuse.jpg}{\textbf{6.} Client tente \texttt{/Genre/Create} :\\ accès refusé}
+
+\vspace{8pt}
+\capture{07-genre-cree.jpg}{\textbf{7.} Admin crée le genre Comédie}\hfill
+\capture{08-utilisateurs.jpg}{\textbf{8.} Admin ouvre la liste des utilisateurs}
+
+% ---------------------------------------------------------------- Problemes
+\section{Ce qui n'a pas marché et comment nous l'avons résolu}
+
+Tous ces problèmes sont résolus aujourd'hui.
+
+\begingroup
+\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+  \toprule
+  \textbf{Problème} & \textbf{Solution} \\
+  \midrule
+  L'application ne démarrait pas avec le repository générique de l'énoncé. & Un repository par contexte (voir Q1). \\
+  L'Id des genres est passé de \texttt{int} à \texttt{Guid} entre le TP2 et le TP3, et SQL Server ne sait pas convertir la colonne. & Suppression des bases du TP2 et nouvelles migrations du catalogue. \\
+  Les genres de Inception et Gladiator étaient inversés dans le seed. & Correction de \texttt{HasData} et migration \texttt{FixMovieGenres}. \\
+  \texttt{PendingModelChangesWarning} juste après avoir créé une migration. & Avec \texttt{-{}-no-build}, l'outil lisait l'ancienne version compilée. Il faut lancer \texttt{dotnet build} avant. \\
+  Création des bases très lente ou en échec. & LocalDB et Docker Desktop utilisaient presque toute la mémoire. Nous fermons Docker pendant les migrations. \\
+  NuGet signalait une vulnérabilité (\texttt{NU1902}) dans Identity 10.0.15. & Passage à la version 10.0.16. \\
+  Le menu de l'administrateur débordait de la page. & Il se replie maintenant sur les écrans étroits. \\
+  \bottomrule
+\end{tabularx}
+\endgroup
+
+\end{document}

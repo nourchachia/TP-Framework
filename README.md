@@ -4,7 +4,7 @@ Présentation du projet et liste des autres TP : [branche `main`](https://github
 
 Ce TP reprend le projet du [TP3](https://github.com/nourchachia/TP-Framework/tree/TP3), le découpe en services et repositories, puis ajoute les comptes et les rôles avec Identity.
 
-Le compte rendu court est dans [`Compte-rendu-TP4.pdf`](Compte-rendu-TP4.pdf). Ce README contient les réponses détaillées :
+Le compte rendu court est dans [`Compte-rendu-TP4.pdf`](Compte-rendu-TP4.pdf), écrit en LaTeX (source dans [`compte-rendu/`](compte-rendu)). Ce README contient les réponses détaillées :
 
 - [Partie I](#partie-i--services-et-repositories) : Q1 à Q5 et requêtes LINQ
 - [Partie II](#partie-ii--identity) : Q6 à Q11
@@ -254,20 +254,9 @@ Avec un contexte séparé, les données sensibles sont isolées et une mise à j
 
 ### Tables créées
 
-La migration `InitialIdentity` crée ces tables dans `CinemaIdentityDb` :
+La migration `InitialIdentity` crée sept tables `AspNet*` dans `CinemaIdentityDb`. `AspNetUsers` contient en plus nos deux colonnes : `City`, obligatoire, et `CustomerId`, qui peut être vide.
 
-```
-AspNetRoleClaims   AspNetRoles        AspNetUserClaims   AspNetUserLogins
-AspNetUserRoles    AspNetUsers        AspNetUserTokens
-```
-
-Les colonnes ajoutées dans `AspNetUsers` :
-
-```
-name        type      longueur  is_nullable
-City        nvarchar  100       0
-CustomerId  int                 1
-```
+![Tables AspNet et colonnes de AspNetUsers](captures/tables-identity.png)
 
 ### Pages Identity
 
