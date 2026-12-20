@@ -2,7 +2,14 @@
 
 Présentation du projet et liste des autres TP : [branche `main`](https://github.com/nourchachia/TP-Framework).
 
-Ce TP reprend le projet du [TP3](https://github.com/nourchachia/TP-Framework/tree/TP3) et le découpe en services et repositories.
+Ce TP reprend le projet du [TP3](https://github.com/nourchachia/TP-Framework/tree/TP3), le découpe en services et repositories, puis ajoute les comptes et les rôles avec Identity.
+
+Le compte rendu court est dans [`Compte-rendu-TP4.pdf`](Compte-rendu-TP4.pdf). Ce README contient les réponses détaillées :
+
+- [Partie I](#partie-i--services-et-repositories) : Q1 à Q5 et requêtes LINQ
+- [Partie II](#partie-ii--identity) : Q6 à Q11
+- [Partie III](#partie-iii--scénario) : captures des 8 étapes
+- [Ce qui n'a pas marché et comment nous l'avons résolu](#ce-qui-na-pas-marché-et-comment-nous-lavons-résolu)
 
 ## Lancer le projet
 
@@ -24,6 +31,8 @@ dotnet run
 ```
 
 Le mot de passe de l'administrateur doit avoir au moins 8 caractères, avec une majuscule, une minuscule et un chiffre. Le compte `admin@cinema.tn` est créé au premier démarrage.
+
+Le mot de passe n'est pas dans le dépôt, comme demandé dans l'énoncé. Chacun choisit donc le sien avec la commande ci-dessus, et il n'est valable que sur sa machine. Pour tester en tant que client, il suffit de créer un compte avec la page d'inscription.
 
 L'application est sur http://localhost:5082.
 
@@ -415,3 +424,80 @@ _rentals.FindAsync(r => r.Id == rentalId && r.CustomerId == customerId)
 | Non connecté | connexion | connexion |
 
 Nous renvoyons `404` et pas `403`, pour ne pas indiquer qu'une location existe avec ce numéro. `customerId` vient du compte connecté, jamais de l'URL ou d'un formulaire.
+
+# Partie III : scénario
+
+Le scénario a été déroulé sur des bases vides, avec un nouveau compte client.
+
+| N° | Scénario | Résultat obtenu |
+|---|---|---|
+| 1 | Anonyme ouvre le catalogue | liste affichée, pas de lien « Mes locations » |
+| 2 | Anonyme tente `/Rental/MesLocations` | redirection vers `/Identity/Account/Login?ReturnUrl=%2FRental%2FMesLocations` |
+| 3 | Inscription avec ville | utilisateur et client créés |
+| 4 | Client loue un film disponible | location créée, film « Loué » |
+| 5 | Même client loue le même film | refus, « Ce film est déjà loué. » |
+| 6 | Client tente `/Genre/Create` | page « Accès refusé » |
+| 7 | Admin crée un genre | genre « Comédie » ajouté |
+| 8 | Admin ouvre la liste des utilisateurs | e-mails et villes affichés |
+
+### 1. Anonyme ouvre le catalogue
+
+![Catalogue sans connexion](captures/01-catalogue-anonyme.jpg)
+
+### 2. Anonyme tente /Rental/MesLocations
+
+![Redirection vers la connexion](captures/02-redirection-connexion.jpg)
+
+### 3. Inscription avec ville
+
+![Formulaire d'inscription](captures/03-inscription.jpg)
+
+Après l'inscription, l'utilisateur est dans `CinemaIdentityDb` et le client dans `CinemaRentalDb`. `CustomerId` relie les deux :
+
+```
+Email              City   CustomerId  Role
+sarra@example.com  Sfax   3           Customer
+
+Id  Name         Email              MembershipTypeId
+3   Sarra Mejri  sarra@example.com  1
+```
+
+### 4. Client loue un film disponible
+
+![Location créée](captures/04-location.jpg)
+
+![Film indisponible dans le catalogue](captures/04-film-indisponible.jpg)
+
+### 5. Même client loue le même film
+
+Le bouton « Louer » disparaît quand le film est loué. Nous avons donc ouvert la page du film dans deux onglets, loué dans le premier, puis cliqué dans le second.
+
+![Refus avec message](captures/05-deja-loue.jpg)
+
+### 6. Client tente /Genre/Create
+
+![Accès refusé](captures/06-acces-refuse.jpg)
+
+### 7. Admin crée un genre
+
+![Genre créé](captures/07-genre-cree.jpg)
+
+### 8. Admin ouvre la liste des utilisateurs
+
+![Liste des utilisateurs](captures/08-utilisateurs.jpg)
+
+# Ce qui n'a pas marché et comment nous l'avons résolu
+
+**L'application ne démarrait pas avec le repository générique.** L'enregistrement donné dans l'énoncé demande un `DbContext`, qui n'est pas enregistré. Nous avons créé un repository par contexte (voir Q1).
+
+**L'Id des genres est passé de `int` à `Guid` entre le TP2 et le TP3.** SQL Server ne convertit pas une colonne `int` en `uniqueidentifier`. Nous avons supprimé les bases du TP2 et recommencé les migrations du catalogue.
+
+**Deux films du seed avaient le mauvais genre.** Inception et Gladiator étaient inversés. Nous avons corrigé `HasData` et ajouté la migration `FixMovieGenres`, qui met à jour les bases déjà créées.
+
+**`database update` refusait d'appliquer une migration.** EF Core affichait `PendingModelChangesWarning` juste après la création de la migration. Nous utilisions `--no-build`, donc l'outil lisait l'ancienne version compilée. Il fallait lancer `dotnet build` avant.
+
+**La création des bases était parfois très lente ou échouait.** SQL Server LocalDB et Docker Desktop utilisaient presque toute la mémoire du PC. Il suffit de fermer Docker pendant les migrations, puis de le relancer pour les avis.
+
+**NuGet signalait une vulnérabilité.** La version 10.0.15 de `Microsoft.AspNetCore.Identity.EntityFrameworkCore` donnait l'avertissement `NU1902`. Nous sommes passés à la version 10.0.16 pour tous les packages EF Core et Identity.
+
+**Le menu de l'administrateur débordait de la page.** Il a plus de liens que celui d'un client. Nous l'avons vu en faisant les captures, et le menu se replie maintenant sur les écrans étroits.
