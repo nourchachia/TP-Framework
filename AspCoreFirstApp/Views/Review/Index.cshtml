@@ -1,0 +1,33 @@
+@model IEnumerable<Review>
+@{
+    ViewData["Title"] = "Avis";
+    var movieId = (int)ViewData["MovieId"]!;
+}
+
+<h1>Avis sur le film @movieId</h1>
+
+@if (ViewData["Error"] is string error)
+{
+    <div class="alert alert-warning">@error</div>
+}
+
+@foreach (var r in Model)
+{
+    <div class="card mb-2"><div class="card-body">
+        <strong>@r.Author</strong> : @r.Rating/5
+        <p>@r.Comment</p>
+        @foreach (var t in r.Tags) { <span class="badge bg-secondary me-1">@t</span> }
+    </div></div>
+}
+
+<h3>Ajouter un avis</h3>
+<form asp-action="Add" method="post">
+    <input type="hidden" name="movieId" value="@movieId" />
+    <div class="mb-2"><input name="author" class="form-control" placeholder="Votre nom" required /></div>
+    <div class="mb-2"><input name="rating" type="number" min="1" max="5" class="form-control" placeholder="Note (1-5)" required /></div>
+    <div class="mb-2"><textarea name="comment" class="form-control" placeholder="Commentaire"></textarea></div>
+    <div class="mb-2"><input name="tags" class="form-control" placeholder="tags séparés par des virgules" /></div>
+    <button class="btn btn-primary">Envoyer</button>
+</form>
+
+<p class="mt-3"><a asp-controller="Movie" asp-action="Details" asp-route-id="@movieId">Retour au film</a></p>

@@ -17,8 +17,14 @@
         <div class="movie-info">
             <p><strong>ID:</strong> @Model.Id</p>
             <p><strong>Nom:</strong> @Model.Name</p>
+            <p><strong>Genre:</strong> @Model.Genre?.Name</p>
+            <p><strong>Statut:</strong> @(Model.IsAvailable ? "Disponible" : "Loué")</p>
         </div>
     </div>
 
-    <p class="mt-4"><a asp-action="Index">Retour à la liste</a></p>
+    <p class="mt-4">
+        <a asp-controller="Review" asp-action="Index" asp-route-movieId="@Model.Id">Avis des clients</a> |
+        <a asp-action="Edit" asp-route-id="@Model.Id">Modifier</a> |
+        <a asp-action="Index">Retour à la liste</a>
+    </p>
 </div>
