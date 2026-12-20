@@ -1,5 +1,7 @@
 using AspCoreFirstApp.Data;
 using AspCoreFirstApp.Models;
+using AspCoreFirstApp.Services;
+using AspCoreFirstApp.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -9,10 +11,18 @@ namespace AspCoreFirstApp.Controllers;
 public class MovieController : Controller
 {
     private readonly ApplicationDbContext _db;
-    public MovieController(ApplicationDbContext db) => _db = db;
+    private readonly RentalService _rentalService;
+    private readonly ReviewService _reviewService;
+
+    public MovieController(ApplicationDbContext db, RentalService rentalService, ReviewService reviewService)
+    {
+        _db = db;
+        _rentalService = rentalService;
+        _reviewService = reviewService;
+    }
 
     // Remplit la liste déroulante des genres
-    private async Task LoadGenresAsync(int? selected = null)
+    private async Task LoadGenresAsync(Guid? selected = null)
     {
         var genres = await _db.Genres.AsNoTracking().OrderBy(g => g.Name).ToListAsync();
         ViewBag.Genres = new SelectList(genres, "Id", "Name", selected);
@@ -50,6 +60,7 @@ public class MovieController : Controller
         return View(movies);
     }
 
+    // Details : film (SQL Server) + avis et moyenne (MongoDB) + clients (base location)
     public async Task<IActionResult> Details(int? id)
     {
         if (id == null) return NotFound();
@@ -57,7 +68,37 @@ public class MovieController : Controller
             .Include(m => m.Genre)
             .FirstOrDefaultAsync(m => m.Id == id);
         if (movie == null) return NotFound();
-        return View(movie);
+
+        var vm = new MovieDetailsViewModel { Movie = movie };
+
+        try
+        {
+            vm.Reviews = await _reviewService.GetByMovieAsync(movie.Id);
+            vm.AverageRating = await _reviewService.GetAverageRatingAsync(movie.Id);
+        }
+        catch (TimeoutException)
+        {
+            vm.ReviewsError = "Les avis sont indisponibles (MongoDB ne répond pas).";
+        }
+
+        vm.Customers = (await _rentalService.GetCustomersAsync())
+            .Select(c => new SelectListItem { Text = c.Name, Value = c.Id.ToString() })
+            .ToList();
+
+        return View(vm);
+    }
+
+    // RENT : opération sur deux bases, déléguée à RentalService
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Rent(int id, int customerId)
+    {
+        var result = await _rentalService.RentAsync(id, customerId);
+        if (result.Success)
+            TempData["RentSuccess"] = "Film loué avec succès.";
+        else
+            TempData["RentError"] = result.Error;
+
+        return RedirectToAction(nameof(Details), new { id });
     }
 
     // CREATE
@@ -128,12 +169,18 @@ public class MovieController : Controller
     [HttpPost, ActionName("Delete"), ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteConfirmed(int id)
     {
-        var movie = await _db.Movies.FindAsync(id);
-        if (movie != null)
+        var movie = await _db.Movies.Include(m => m.Genre).FirstOrDefaultAsync(m => m.Id == id);
+        if (movie == null) return RedirectToAction(nameof(Index));
+
+        // Rental.MovieId n'a pas de clé étrangère : la base n'empêche pas de supprimer un film loué
+        if (!movie.IsAvailable)
         {
-            _db.Movies.Remove(movie);
-            await _db.SaveChangesAsync();
+            ModelState.AddModelError("", "Ce film est loué, il ne peut pas être supprimé.");
+            return View(movie);
         }
+
+        _db.Movies.Remove(movie);
+        await _db.SaveChangesAsync();
         return RedirectToAction(nameof(Index));
     }
 

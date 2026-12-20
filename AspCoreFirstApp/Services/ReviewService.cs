@@ -31,4 +31,15 @@ public class ReviewService
 
     // Insérer un avis
     public Task AddAsync(Review review) => _reviews.InsertOneAsync(review);
+
+    // Moyenne des notes (calculée côté MongoDB par un pipeline d'agrégation $match + $group)
+    public async Task<double?> GetAverageRatingAsync(int movieId)
+    {
+        var result = await _reviews.Aggregate()
+            .Match(r => r.MovieId == movieId)
+            .Group(r => r.MovieId, g => new { Average = g.Average(r => r.Rating) })
+            .FirstOrDefaultAsync();
+
+        return result?.Average;
+    }
 }

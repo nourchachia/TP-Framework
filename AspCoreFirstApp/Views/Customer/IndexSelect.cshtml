@@ -1,0 +1,28 @@
+@model IEnumerable<AspCoreFirstApp.ViewModels.CustomerListItemViewModel>
+@{ ViewData["Title"] = "Clients (Select)"; }
+
+<h1>Clients <small class="text-muted fs-5">méthode 2 : Select vers ViewModel</small></h1>
+<p>
+    <a asp-action="Create">Nouveau client</a> |
+    <a asp-action="Index">Voir la méthode 1 (Include)</a>
+</p>
+
+<table class="table">
+    <thead>
+        <tr><th>Nom</th><th>Email</th><th>Abonnement</th><th>Remise</th></tr>
+    </thead>
+    <tbody>
+    @foreach (var c in Model)
+    {
+        <tr>
+            <td>@c.Name</td>
+            <td>@c.Email</td>
+            <td>@c.MembershipName</td>
+            <td>@c.DiscountPercent %</td>
+        </tr>
+    }
+    </tbody>
+</table>
+
+<h5>SQL généré (ToQueryString)</h5>
+<pre class="bg-light p-2 border"><code>@ViewBag.Sql</code></pre>

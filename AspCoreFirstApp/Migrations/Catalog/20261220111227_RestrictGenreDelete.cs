@@ -5,22 +5,14 @@
 namespace AspCoreFirstApp.Migrations.Catalog
 {
     /// <inheritdoc />
-    public partial class AddGenreToMovie : Migration
+    public partial class RestrictGenreDelete : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<int>(
-                name: "GenreId",
-                table: "Movies",
-                type: "int",
-                nullable: false,
-                defaultValue: 0);
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Movies_GenreId",
-                table: "Movies",
-                column: "GenreId");
+            migrationBuilder.DropForeignKey(
+                name: "FK_Movies_Genres_GenreId",
+                table: "Movies");
 
             migrationBuilder.AddForeignKey(
                 name: "FK_Movies_Genres_GenreId",
@@ -28,7 +20,7 @@ namespace AspCoreFirstApp.Migrations.Catalog
                 column: "GenreId",
                 principalTable: "Genres",
                 principalColumn: "Id",
-                onDelete: ReferentialAction.Cascade);
+                onDelete: ReferentialAction.Restrict);
         }
 
         /// <inheritdoc />
@@ -38,13 +30,13 @@ namespace AspCoreFirstApp.Migrations.Catalog
                 name: "FK_Movies_Genres_GenreId",
                 table: "Movies");
 
-            migrationBuilder.DropIndex(
-                name: "IX_Movies_GenreId",
-                table: "Movies");
-
-            migrationBuilder.DropColumn(
-                name: "GenreId",
-                table: "Movies");
+            migrationBuilder.AddForeignKey(
+                name: "FK_Movies_Genres_GenreId",
+                table: "Movies",
+                column: "GenreId",
+                principalTable: "Genres",
+                principalColumn: "Id",
+                onDelete: ReferentialAction.Cascade);
         }
     }
 }

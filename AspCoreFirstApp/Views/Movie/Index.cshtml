@@ -25,6 +25,7 @@
                 <th><a asp-action="Index" asp-route-sortOrder="@ViewData["NameSort"]" asp-route-pageSize="@pageSize">Nom</a></th>
                 <th><a asp-action="Index" asp-route-sortOrder="@ViewData["GenreSort"]" asp-route-pageSize="@pageSize">Genre</a></th>
                 <th>Image</th>
+                <th>Statut</th>
                 <th></th>
             </tr>
         </thead>
@@ -36,6 +37,10 @@
                 <td><a asp-action="Details" asp-route-id="@item.Id">@item.Name</a></td>
                 <td>@item.Genre?.Name</td>
                 <td><img src="~/images/affiche.svg" alt="@item.Name" class="movie-thumb" /></td>
+                <td>
+                    @if (item.IsAvailable) { <span class="badge bg-success">Disponible</span> }
+                    else { <span class="badge bg-secondary">Loué</span> }
+                </td>
                 <td>
                     <a asp-action="Edit" asp-route-id="@item.Id">Modifier</a> |
                     <a asp-action="Delete" asp-route-id="@item.Id">Supprimer</a>

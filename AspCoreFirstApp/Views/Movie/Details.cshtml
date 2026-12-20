@@ -1,5 +1,8 @@
-@model Movie
-@{ ViewData["Title"] = Model.Name; }
+@model AspCoreFirstApp.ViewModels.MovieDetailsViewModel
+@{
+    ViewData["Title"] = Model.Movie.Name;
+    var m = Model.Movie;
+}
 
 <style>
     .movie-details { max-width: 800px; margin: 0 auto; }
@@ -12,19 +15,90 @@
 <div class="movie-details">
     <h2 class="mb-4">Détails du Film</h2>
 
-    <div class="movie-details-content">
-        <img src="~/images/affiche.svg" alt="@Model.Name" class="movie-poster" />
+    <div class="movie-details-content mb-4">
+        <img src="~/images/affiche.svg" alt="@m.Name" class="movie-poster" />
         <div class="movie-info">
-            <p><strong>ID:</strong> @Model.Id</p>
-            <p><strong>Nom:</strong> @Model.Name</p>
-            <p><strong>Genre:</strong> @Model.Genre?.Name</p>
-            <p><strong>Statut:</strong> @(Model.IsAvailable ? "Disponible" : "Loué")</p>
+            <p><strong>ID:</strong> @m.Id</p>
+            <p><strong>Nom:</strong> @m.Name</p>
+            <p><strong>Genre:</strong> @m.Genre?.Name</p>
+            <p>
+                <strong>Statut:</strong>
+                @if (m.IsAvailable) { <span class="badge bg-success">Disponible</span> }
+                else { <span class="badge bg-secondary">Loué</span> }
+            </p>
         </div>
     </div>
 
+    @if (TempData["RentError"] is string rentError)
+    {
+        <div class="alert alert-danger">@rentError</div>
+    }
+    @if (TempData["RentSuccess"] is string rentSuccess)
+    {
+        <div class="alert alert-success">@rentSuccess</div>
+    }
+
+    @if (m.IsAvailable)
+    {
+        <form asp-action="Rent" asp-route-id="@m.Id" method="post" class="row g-2 align-items-center mb-4">
+            <div class="col-auto">
+                <select name="customerId" class="form-select" asp-items="Model.Customers"></select>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">Louer</button>
+            </div>
+        </form>
+    }
+
+    <hr />
+
+    <h3>Avis des clients</h3>
+
+    @if (Model.ReviewsError != null)
+    {
+        <div class="alert alert-warning">@Model.ReviewsError</div>
+    }
+    else
+    {
+        <p>
+            Note moyenne :
+            @if (Model.AverageRating.HasValue)
+            {
+                <strong>@Model.AverageRating.Value.ToString("0.0") / 5</strong>
+                <span class="text-muted">(@Model.Reviews.Count avis)</span>
+            }
+            else
+            {
+                <span class="text-muted">aucun avis pour le moment</span>
+            }
+        </p>
+
+        @foreach (var r in Model.Reviews)
+        {
+            <div class="card mb-2">
+                <div class="card-body">
+                    <strong>@r.Author</strong> : @r.Rating/5
+                    <small class="text-muted ms-2">@r.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</small>
+                    @if (!string.IsNullOrWhiteSpace(r.Comment)) { <p class="mb-1">@r.Comment</p> }
+                    @foreach (var t in r.Tags) { <span class="badge bg-secondary me-1">@t</span> }
+                </div>
+            </div>
+        }
+
+        <h4 class="mt-4">Donner un avis</h4>
+        <form asp-controller="Review" asp-action="Add" method="post">
+            <input type="hidden" name="movieId" value="@m.Id" />
+            <div class="mb-2"><input name="author" class="form-control" placeholder="Votre nom" required /></div>
+            <div class="mb-2"><input name="rating" type="number" min="1" max="5" class="form-control" placeholder="Note (1-5)" required /></div>
+            <div class="mb-2"><textarea name="comment" class="form-control" placeholder="Commentaire"></textarea></div>
+            <div class="mb-2"><input name="tags" class="form-control" placeholder="Étiquettes séparées par des virgules" /></div>
+            <button type="submit" class="btn btn-primary">Envoyer</button>
+        </form>
+    }
+
     <p class="mt-4">
-        <a asp-controller="Review" asp-action="Index" asp-route-movieId="@Model.Id">Avis des clients</a> |
-        <a asp-action="Edit" asp-route-id="@Model.Id">Modifier</a> |
+        <a asp-controller="Customer" asp-action="MovieCustomers" asp-route-id="@m.Id">Clients ayant loué ce film</a> |
+        <a asp-action="Edit" asp-route-id="@m.Id">Modifier</a> |
         <a asp-action="Index">Retour à la liste</a>
     </p>
 </div>

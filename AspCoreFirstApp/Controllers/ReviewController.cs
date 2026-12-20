@@ -41,8 +41,8 @@ public class ReviewController : Controller
         }
         catch (TimeoutException)
         {
-            // La page Index affiche alors le message d'indisponibilité
+            // La page du film affiche alors le message d'indisponibilité
         }
-        return RedirectToAction(nameof(Index), new { movieId });
+        return RedirectToAction("Details", "Movie", new { id = movieId });
     }
 }

@@ -1,12 +1,18 @@
 @model AspCoreFirstApp.ViewModels.MovieCustomerViewModel
-@{ ViewData["Title"] = "Réservations"; }
+@{ ViewData["Title"] = "Clients du film"; }
 
 <h2>@Model.Movie.Name</h2>
 
-<h4 class="mt-4">Clients ayant réservé ce film</h4>
+<h4 class="mt-4">Clients ayant loué ce film</h4>
+@if (Model.Customers.Count == 0)
+{
+    <p>Aucun client pour le moment.</p>
+}
 <ul>
     @foreach (var customer in Model.Customers)
     {
         <li>@customer.Name</li>
     }
 </ul>
+
+<p><a asp-controller="Movie" asp-action="Details" asp-route-id="@Model.Movie.Id">Retour au film</a></p>

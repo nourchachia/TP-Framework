@@ -17,6 +17,7 @@ builder.Services.AddDbContext<RentalDbContext>(options =>
 
 builder.Services.Configure<MongoSettings>(builder.Configuration.GetSection("Mongo"));
 builder.Services.AddSingleton<ReviewService>();
+builder.Services.AddScoped<RentalService>();
 
 var app = builder.Build();
 
