@@ -74,6 +74,7 @@ Les pages du TP1 `/Movie/released/2020/03`, `/Customer/MovieCustomers` et `/Cust
 En développement, les requêtes SQL s'affichent dans la console (`Microsoft.EntityFrameworkCore.Database.Command` dans `appsettings.Development.json`). Pour la liste des films, on obtient :
 
 ```sql
+SELECT [m0].[Id], [m0].[GenreId], [m0].[IsAvailable], [m0].[Name], [g].[Id], [g].[Name]
 FROM (
     SELECT [m].[Id], [m].[GenreId], [m].[IsAvailable], [m].[Name]
     FROM [Movies] AS [m]
@@ -81,6 +82,7 @@ FROM (
     OFFSET @p ROWS FETCH NEXT @p1 ROWS ONLY
 ) AS [m0]
 INNER JOIN [Genres] AS [g] ON [m0].[GenreId] = [g].[Id]
+ORDER BY [m0].[Name], [m0].[Id]
 ```
 
 `Include` devient une jointure, et `Skip`/`Take` deviennent `OFFSET`/`FETCH` : seuls les films de la page demandée sont lus.
