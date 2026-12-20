@@ -17,12 +17,14 @@ Le projet est une petite application de gestion de films, `AspCoreFirstApp`, qui
 
 Chaque TP est dans sa propre branche. La branche `main` ne contient que cette présentation.
 
-| Branche | Contenu | Compte rendu |
-|---|---|---|
-| [`TP1`](https://github.com/nourchachia/TP-Framework/tree/TP1) | MVC, routage conventionnel et par attributs, ViewModel | [TP1/README.md](https://github.com/nourchachia/TP-Framework/blob/TP1/TP1/README.md) |
-| [`TP2`](https://github.com/nourchachia/TP-Framework/tree/TP2) | EF Core, migrations, CRUD, tri et pagination, deuxième DbContext, MongoDB | [TP2/README.md](https://github.com/nourchachia/TP-Framework/blob/TP2/TP2/README.md) |
-| [`TP3`](https://github.com/nourchachia/TP-Framework/tree/TP3) | Relations, seed, clients et abonnements, location sur deux bases, avis | [TP3/README.md](https://github.com/nourchachia/TP-Framework/blob/TP3/TP3/README.md) |
-| [`TP4`](https://github.com/nourchachia/TP-Framework/tree/TP4) | Repositories et services, LINQ, Identity, réponses Q1 à Q11 | [TP4/README.md](https://github.com/nourchachia/TP-Framework/blob/TP4/TP4/README.md) |
+| Branche | Contenu |
+|---|---|
+| [`TP1`](https://github.com/nourchachia/TP-Framework/tree/TP1) | MVC, routage conventionnel et par attributs, ViewModel |
+| [`TP2`](https://github.com/nourchachia/TP-Framework/tree/TP2) | EF Core, migrations, CRUD, tri et pagination, deuxième DbContext, MongoDB |
+| [`TP3`](https://github.com/nourchachia/TP-Framework/tree/TP3) | Relations, seed, clients et abonnements, location sur deux bases, avis |
+| [`TP4`](https://github.com/nourchachia/TP-Framework/tree/TP4) | Repositories et services, LINQ, Identity, réponses Q1 à Q11 |
+
+Le README de chaque branche est propre au TP : installation, pages à tester et réponses aux questions.
 
 Les TP se suivent : `TP2` part du code de `TP1`, `TP3` de celui de `TP2` et `TP4` de celui de `TP3`. Chaque branche montre donc le projet tel qu'il est à la fin du TP correspondant.
 
@@ -47,4 +49,4 @@ dotnet run
 
 L'application est ensuite disponible sur http://localhost:5082.
 
-Le TP1 n'a besoin d'aucune base de données. Pour les autres, la création des bases et la configuration sont expliquées dans le compte rendu du TP, dans sa branche.
+Le TP1 n'a besoin d'aucune base de données. Pour les autres, la création des bases et la configuration sont expliquées dans le README de sa branche.
