@@ -50,3 +50,21 @@ dotnet run
 L'application est ensuite disponible sur http://localhost:5082.
 
 Le TP1 n'a besoin d'aucune base de données. Pour les autres, la création des bases et la configuration sont expliquées dans le README de sa branche.
+
+## Bonnes pratiques
+
+**TP1 — Pourquoi créer un ViewModel pour la page des réservations ?**
+
+La [vue Razor](https://github.com/nourchachia/TP-Framework/blob/d2da1d899e1cc11a40697b01eb234b4f0815aa42/AspCoreFirstApp/Views/Customer/MovieCustomers.cshtml#L1-L12) affiche à la fois le film et les clients qui l'ont réservé. `MovieCustomerViewModel` regroupe les deux. Si on écrit `Model.Clients` au lieu de `Model.Customers`, on repère l'erreur dès la compilation.
+
+**TP2 — Pourquoi ajouter un tri par identifiant si on trie déjà par titre ?**
+
+Deux films peuvent avoir le même titre. Dans [`MovieController.Index`](https://github.com/nourchachia/TP-Framework/blob/6955717e854c29ebd571f0a84b41a2b269f1a4ce/AspCoreFirstApp/Controllers/MovieController.cs#L28-L41), `ThenBy(m => m.Id)` les départage avant `Skip` et `Take`. À catalogue inchangé, on évite ainsi de retrouver le même film en bas d'une page et en haut de la suivante.
+
+**TP3 — Et si deux clients cliquent sur « Louer » en même temps ?**
+
+Les deux peuvent avoir lu que le film était disponible. On a donc configuré [`IsAvailable` comme jeton de concurrence](https://github.com/nourchachia/TP-Framework/blob/439d017ee858d061c3d5a09f0cd3349b19d2e794/AspCoreFirstApp/Data/ApplicationDbContext.cs#L25-L29). EF Core vérifie encore sa valeur au moment de l'écriture. Si le premier client vient de réserver le film, [`RentAsync`](https://github.com/nourchachia/TP-Framework/blob/439d017ee858d061c3d5a09f0cd3349b19d2e794/AspCoreFirstApp/Services/RentalService.cs#L36-L51) signale le conflit au second.
+
+**TP4 — Pourquoi vérifier à qui appartient la location si le client est déjà connecté ?**
+
+Un client connecté peut changer le numéro de location dans l'URL. [`Details`](https://github.com/nourchachia/TP-Framework/blob/cfc3b53b145aab5b096cab2a9388a3c5fa7045eb/AspCoreFirstApp/Controllers/RentalController.cs#L56-L64) récupère donc l'identifiant du client à partir de son compte. [`GetRentalAsync`](https://github.com/nourchachia/TP-Framework/blob/cfc3b53b145aab5b096cab2a9388a3c5fa7045eb/AspCoreFirstApp/Services/RentalService.cs#L88-L93) filtre sur les deux identifiants. Si la location appartient à quelqu'un d'autre, la page renvoie une erreur 404.
