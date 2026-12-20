@@ -1,11 +1,13 @@
 using AspCoreFirstApp.Services;
 using AspCoreFirstApp.ViewModels;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace AspCoreFirstApp.Controllers;
 
 // Page qui affiche le résultat des requêtes LINQ demandées dans le TP4
+[Authorize(Roles = "Admin")]
 public class LinqController : Controller
 {
     private const int PageSize = 2;

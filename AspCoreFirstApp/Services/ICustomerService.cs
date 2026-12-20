@@ -15,4 +15,8 @@ public interface ICustomerService
     Task<List<Customer>> GetByMovieAsync(int movieId);
     Task<List<MembershipType>> GetMembershipTypesAsync();
     Task CreateAsync(Customer customer);
+
+    // Client lié à un compte utilisateur
+    Task<int?> GetCustomerIdAsync(string userId);
+    Task<int?> GetOrCreateCustomerIdAsync(string userId, string? name = null);
 }

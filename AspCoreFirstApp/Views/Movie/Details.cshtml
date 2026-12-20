@@ -2,6 +2,7 @@
 @{
     ViewData["Title"] = Model.Movie.Name;
     var m = Model.Movie;
+    var connected = User.Identity?.IsAuthenticated == true;
 }
 
 <style>
@@ -29,25 +30,15 @@
         </div>
     </div>
 
-    @if (TempData["RentError"] is string rentError)
+    @if (m.IsAvailable && connected)
     {
-        <div class="alert alert-danger">@rentError</div>
-    }
-    @if (TempData["RentSuccess"] is string rentSuccess)
-    {
-        <div class="alert alert-success">@rentSuccess</div>
-    }
-
-    @if (m.IsAvailable)
-    {
-        <form asp-action="Rent" asp-route-id="@m.Id" method="post" class="row g-2 align-items-center mb-4">
-            <div class="col-auto">
-                <select name="customerId" class="form-select" asp-items="Model.Customers"></select>
-            </div>
-            <div class="col-auto">
-                <button type="submit" class="btn btn-primary">Louer</button>
-            </div>
+        <form asp-controller="Rental" asp-action="Louer" asp-route-movieId="@m.Id" method="post" class="mb-4">
+            <button type="submit" class="btn btn-primary">Louer</button>
         </form>
+    }
+    else if (m.IsAvailable)
+    {
+        <p><a asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="@Url.Action("Details", new { id = m.Id })">Connectez-vous pour louer ce film</a></p>
     }
 
     <hr />
@@ -85,20 +76,30 @@
             </div>
         }
 
-        <h4 class="mt-4">Donner un avis</h4>
-        <form asp-controller="Review" asp-action="Add" method="post">
-            <input type="hidden" name="movieId" value="@m.Id" />
-            <div class="mb-2"><input name="author" class="form-control" placeholder="Votre nom" required /></div>
-            <div class="mb-2"><input name="rating" type="number" min="1" max="5" class="form-control" placeholder="Note (1-5)" required /></div>
-            <div class="mb-2"><textarea name="comment" class="form-control" placeholder="Commentaire"></textarea></div>
-            <div class="mb-2"><input name="tags" class="form-control" placeholder="Étiquettes séparées par des virgules" /></div>
-            <button type="submit" class="btn btn-primary">Envoyer</button>
-        </form>
+        @if (connected)
+        {
+            <h4 class="mt-4">Donner un avis</h4>
+            <form asp-controller="Review" asp-action="Add" method="post">
+                <input type="hidden" name="movieId" value="@m.Id" />
+                <div class="mb-2"><input name="author" class="form-control" placeholder="Votre nom" required /></div>
+                <div class="mb-2"><input name="rating" type="number" min="1" max="5" class="form-control" placeholder="Note (1-5)" required /></div>
+                <div class="mb-2"><textarea name="comment" class="form-control" placeholder="Commentaire"></textarea></div>
+                <div class="mb-2"><input name="tags" class="form-control" placeholder="Étiquettes séparées par des virgules" /></div>
+                <button type="submit" class="btn btn-primary">Envoyer</button>
+            </form>
+        }
+        else
+        {
+            <p class="mt-4"><a asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="@Url.Action("Details", new { id = m.Id })">Connectez-vous pour donner un avis</a></p>
+        }
     }
 
     <p class="mt-4">
-        <a asp-controller="Customer" asp-action="MovieCustomers" asp-route-id="@m.Id">Clients ayant loué ce film</a> |
-        <a asp-action="Edit" asp-route-id="@m.Id">Modifier</a> |
+        @if (User.IsInRole("Admin"))
+        {
+            <a asp-controller="Customer" asp-action="MovieCustomers" asp-route-id="@m.Id">Clients ayant loué ce film</a> <span>|</span>
+            <a asp-action="Edit" asp-route-id="@m.Id">Modifier</a> <span>|</span>
+        }
         <a asp-action="Index">Retour à la liste</a>
     </p>
 </div>

@@ -85,6 +85,13 @@ public class RentalService : IRentalService
         return await AddTitlesAsync(rentals);
     }
 
+    // Une location, seulement si elle appartient à ce client (voir Q11)
+    public async Task<RentalHistoryVm?> GetRentalAsync(int rentalId, int customerId)
+    {
+        var rentals = await _rentals.FindAsync(r => r.Id == rentalId && r.CustomerId == customerId);
+        return (await AddTitlesAsync(rentals)).FirstOrDefault();
+    }
+
     // 9. Les n dernières locations d'un client
     public async Task<List<RentalHistoryVm>> GetLastRentalsAsync(int customerId, int n)
     {

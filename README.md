@@ -18,18 +18,25 @@ Puis :
 cd AspCoreFirstApp
 dotnet ef database update --context CatalogDbContext
 dotnet ef database update --context RentalDbContext
+dotnet ef database update --context AppIdentityDbContext
+dotnet user-secrets set "Admin:Password" "VotreMotDePasse"
 dotnet run
 ```
+
+Le mot de passe de l'administrateur doit avoir au moins 8 caractères, avec une majuscule, une minuscule et un chiffre. Le compte `admin@cinema.tn` est créé au premier démarrage.
 
 L'application est sur http://localhost:5082.
 
 | URL | Contenu |
 |---|---|
-| `/Linq` | résultats des requêtes 1 à 12 et de l'historique d'un client |
+| `/Movie` | catalogue, ouvert à tous |
 | `/Movie/Search` | recherche avec filtres optionnels (requête 7) |
-| `/Genre` | ajout, modification et suppression des genres |
-
-Les pages des TP précédents sont toujours là.
+| `/Identity/Account/Register` | inscription, avec la ville |
+| `/Rental/MesLocations` | locations de l'utilisateur connecté |
+| `/Genre` | genres, modifiables par l'administrateur |
+| `/UserManagement` | liste des utilisateurs (administrateur) |
+| `/Linq` | résultats des requêtes LINQ (administrateur) |
+| `/Customer` | clients (administrateur) |
 
 # Partie I : services et repositories
 
@@ -213,3 +220,198 @@ from singleton 'AspCoreFirstApp.Services.IMovieService'.
 - Le contexte garde en mémoire les films déjà modifiés. Nous avons modifié un film dans l'application, changé son statut directement en SQL, puis modifié le film à nouveau : `DbUpdateConcurrencyException`, car le contexte utilisait encore l'ancien statut.
 
 La solution est de garder `AddScoped` pour tous les services qui dépendent d'un `DbContext`. `ReviewRepository` peut être un singleton, car il n'utilise pas de `DbContext` et `MongoClient` est prévu pour être partagé.
+
+# Partie II : Identity
+
+## Q6. Où placer Identity ?
+
+Dans un troisième contexte, `AppIdentityDbContext`, avec sa propre base `CinemaIdentityDb`. Chaque contexte garde ainsi une seule responsabilité :
+
+| Contexte | Responsabilité |
+|---|---|
+| `CatalogDbContext` | films et genres |
+| `RentalDbContext` | clients, abonnements, locations |
+| `AppIdentityDbContext` | comptes, mots de passe, rôles |
+
+- **Dans `CatalogDbContext`** : un film n'a aucun lien avec un compte. Les tables `AspNet*` seraient mélangées au catalogue, qui est la partie publique de l'application.
+- **Dans `RentalDbContext`** : c'est plus défendable, car un client est lié à un utilisateur, et l'inscription pourrait se faire dans une seule transaction. Mais un compte n'est pas forcément un client, par exemple l'administrateur.
+
+Avec un contexte séparé, les données sensibles sont isolées et une mise à jour d'Identity ne touche pas aux migrations des autres bases. En contrepartie, l'inscription écrit dans deux bases (voir Q8).
+
+`ApplicationUser` ajoute `City` et `CustomerId` à `IdentityUser`. `CustomerId` est un simple `int?`, sans clé étrangère : SQL Server n'accepte pas de clé étrangère vers une table d'une autre base. C'est donc le code qui garantit que le client existe.
+
+### Tables créées
+
+La migration `InitialIdentity` crée ces tables dans `CinemaIdentityDb` :
+
+```
+AspNetRoleClaims   AspNetRoles        AspNetUserClaims   AspNetUserLogins
+AspNetUserRoles    AspNetUsers        AspNetUserTokens
+```
+
+Les colonnes ajoutées dans `AspNetUsers` :
+
+```
+name        type      longueur  is_nullable
+City        nvarchar  100       0
+CustomerId  int                 1
+```
+
+### Pages Identity
+
+Les pages Inscription, Connexion, Déconnexion et Accès refusé sont dans `Areas/Identity/Pages/Account`. Elles ont été générées avec `dotnet aspnet-codegenerator identity`, puis simplifiées et traduites. L'inscription demande en plus le nom et la ville.
+
+Les règles de mot de passe sont dans `Program.cs` avec `Configure<IdentityOptions>` : 8 caractères, un chiffre, une majuscule et une minuscule. Après 5 mots de passe faux, le compte est bloqué 5 minutes.
+
+## Q7. Inverser UseAuthentication et UseAuthorization
+
+`UseAuthentication` lit le cookie et remplit `HttpContext.User`. `UseAuthorization` utilise ensuite `User` pour accepter ou refuser l'accès.
+
+Nous avons inversé les deux lignes, puis connecté l'administrateur :
+
+| Page | Résultat |
+|---|---|
+| Connexion | réussie, le cookie est créé |
+| `/` | affichée, avec le menu de l'administrateur |
+| `/Genre/Create` | `302` vers la page de connexion |
+| `/UserManagement` | `302` vers la page de connexion |
+| `/Rental/MesLocations` | `302` vers la page de connexion |
+
+Au moment où l'autorisation est vérifiée, le cookie n'a pas encore été lu et l'utilisateur est considéré comme anonyme. Toutes les pages protégées renvoient donc vers la connexion, même après s'être connecté. Le menu est correct, car la vue est exécutée après les deux middlewares. Il n'y a ni exception ni message d'erreur, ce qui rend le problème difficile à trouver.
+
+## Q8. Inscription sur deux bases
+
+L'inscription crée l'utilisateur dans `CinemaIdentityDb`, puis le client dans `CinemaRentalDb`, et enregistre l'Id du client dans `ApplicationUser.CustomerId`. L'énoncé parle de créer le client « dans le catalogue », mais depuis le TP2 `Customer` est dans la base de location.
+
+Si la deuxième écriture échoue, il reste un utilisateur sans client. Deux stratégies sont possibles :
+
+- **Compensation** : supprimer l'utilisateur et afficher une erreur. Mais si l'application s'arrête avant la suppression, ou si la suppression échoue aussi, le compte reste bloqué : l'e-mail est déjà pris et la location est impossible.
+- **Création paresseuse** : garder l'utilisateur et créer le client quand on en a besoin, à la première location.
+
+Nous avons choisi la création paresseuse, car un compte incomplet se répare tout seul. Comme l'énoncé demande un client dès l'inscription, la même méthode `CustomerService.GetOrCreateCustomerIdAsync` est appelée à deux endroits : à l'inscription, puis à chaque location. Si le client existe déjà, elle retourne simplement son Id.
+
+Pour le tester, nous avons renommé la table `Customers` pendant une inscription :
+
+| Étape | `CustomerId` |
+|---|---|
+| Inscription avec la table absente | `NULL`, le compte est créé et connecté |
+| Location avec la table absente | `NULL`, message « Votre fiche client n'a pas pu être créée, réessayez plus tard. » |
+| Location après avoir remis la table | `6`, client créé et film loué |
+
+Le nom saisi à l'inscription n'est pas gardé dans le compte, donc un client créé plus tard prend l'e-mail comme nom.
+
+Il reste un cas : si l'application s'arrête entre la création du client et l'enregistrement de `CustomerId`, un client sans compte reste dans la base. Il n'a aucune location et ne gêne pas l'utilisateur, qui aura un nouveau client à sa première location.
+
+## Rôles et administrateur
+
+`IdentitySeeder` est appelé au démarrage. Il crée les rôles `Admin` et `Customer`, puis le compte administrateur s'il n'existe pas.
+
+Le mot de passe n'est ni dans le code, ni dans `appsettings.json`. Il est lu avec :
+
+```csharp
+var password = config["Admin:Password"];
+```
+
+En développement, la valeur vient des User Secrets, enregistrés dans le profil Windows et pas dans le projet. Sur un serveur, on utilise la variable d'environnement `Admin__Password`. Si le mot de passe n'est pas configuré, l'application démarre quand même et affiche un avertissement, sans créer le compte.
+
+## Autorisations
+
+| Ressource | Anonyme | Client | Admin |
+|---|---|---|---|
+| Liste, détails et recherche des films | oui | oui | oui |
+| Liste des genres | oui | oui | oui |
+| Ajout, modification et suppression de films et de genres | connexion | refusé | oui |
+| Louer un film, Mes locations | connexion | oui | oui |
+| Donner un avis | connexion | oui | oui |
+| Liste des utilisateurs | connexion | refusé | oui |
+| Clients et requêtes LINQ | connexion | refusé | oui |
+
+L'énoncé ne précise rien pour les avis, les clients et `/Linq`. Les pages des clients et `/Linq` affichent les e-mails et les locations de tous les clients, donc nous les avons réservées à l'administrateur.
+
+`MovieController` et `GenreController` ont `[Authorize(Roles = "Admin")]` sur la classe, et `[AllowAnonymous]` sur les actions de lecture. Une nouvelle action est donc protégée par défaut. Les vues cachent aussi les liens inutiles, mais c'est seulement pour l'affichage : la vraie protection est sur les actions.
+
+## Q9. Non connecté ou mauvais rôle
+
+Pour `GET /Genre/Create` :
+
+| Utilisateur | Réponse |
+|---|---|
+| Non connecté | `302` vers `/Identity/Account/Login?ReturnUrl=%2FGenre%2FCreate` |
+| Connecté, sans le rôle `Admin` | `302` vers `/Identity/Account/AccessDenied?ReturnUrl=%2FGenre%2FCreate` |
+| Administrateur | `200` |
+
+Dans le premier cas, l'application ne sait pas qui est l'utilisateur. Elle lui demande de se connecter (*challenge*), et `ReturnUrl` permet de revenir ensuite à la page. Dans le deuxième cas, elle le connaît mais il n'a pas le droit (*forbid*). Se reconnecter ne changerait rien.
+
+En HTTP, ces deux cas correspondent à `401` et `403`. Avec l'authentification par cookie, ASP.NET Core les remplace par des redirections, plus adaptées à un navigateur. La page Accès refusé elle-même répond `200`.
+
+## Louer un film
+
+`POST /Rental/Louer/{movieId}` remplace la liste déroulante de clients du TP3. L'utilisateur vient de `_userManager.GetUserId(User)`, donc on ne peut plus louer au nom d'un autre client.
+
+1. Le service retrouve le client lié au compte, ou le crée.
+2. Il vérifie que le film existe et qu'il est disponible.
+3. Il passe `IsAvailable` à `false` dans le catalogue, puis ajoute la location. L'ordre est inversé par rapport à l'énoncé : le film est réservé en premier pour que le contrôle de concurrence bloque le deuxième client avant d'écrire une location.
+4. Il redirige vers Mes locations avec un message.
+
+Sans jeton `[ValidateAntiForgeryToken]`, la requête reçoit une erreur `400`.
+
+## Q10. Deux clients louent le même film
+
+Sans protection, le scénario est le suivant :
+
+| Temps | Client A | Client B |
+|---|---|---|
+| 1 | lit le film, `IsAvailable = 1` | |
+| 2 | | lit le film, `IsAvailable = 1` |
+| 3 | `IsAvailable = 0` | |
+| 4 | | `IsAvailable = 0` |
+| 5 | ajoute sa location | |
+| 6 | | ajoute sa location |
+
+Nous avons retiré la protection et ajouté une petite attente entre la lecture et l'écriture, puis envoyé les deux demandes en même temps. Les deux clients ont vu « Film loué avec succès. » et le film 3 a été loué deux fois :
+
+```
+Id|MovieId|CustomerId|RentedAt
+1 |3      |3         |2026-12-20 11:51:09.9069665
+2 |3      |4         |2026-12-20 11:51:09.9071091
+```
+
+La protection est `.IsConcurrencyToken()` sur `Movie.IsAvailable`, dans `CatalogDbContext`. C'est l'équivalent de `[ConcurrencyCheck]` avec l'API Fluent. Le SQL change :
+
+```sql
+-- sans protection
+UPDATE [Movies] SET [IsAvailable] = @p0 OUTPUT 1 WHERE [Id] = @p1;
+
+-- avec protection
+UPDATE [Movies] SET [IsAvailable] = @p0 OUTPUT 1 WHERE [Id] = @p1 AND [IsAvailable] = @p2;
+```
+
+Avec la même attente et la protection, le deuxième `UPDATE` ne trouve aucune ligne, car `IsAvailable` vaut déjà 0. EF Core lève une `DbUpdateConcurrencyException`. Le service l'attrape, n'ajoute pas de location et renvoie « Ce film vient d'être loué par un autre client. ». Il n'y a qu'une seule location dans la base.
+
+Il ne faut pas réessayer automatiquement, car le film n'est plus disponible. Une colonne `RowVersion` fonctionnerait aussi, mais elle créerait un conflit dès qu'un champ du film change, par exemple si l'administrateur corrige le nom pendant la location.
+
+## Q11. Lire la location d'un autre client
+
+Pour montrer la faille, nous avons testé une version de `Details(int id)` qui cherche la location seulement avec son Id :
+
+```csharp
+_rentals.FindAsync(r => r.Id == rentalId)
+```
+
+Avec la location 3 qui appartient au client A, le client B connecté ouvre `/Rental/Details/3` et reçoit `200`, avec le film et la date. Il suffit de changer le numéro dans l'URL. `[Authorize]` ne protège pas, car B est bien connecté.
+
+C'est une vulnérabilité **IDOR** (*Insecure Direct Object Reference*), classée par l'OWASP dans *Broken Access Control*.
+
+La correction est dans le service, qui demande aussi l'Id du client :
+
+```csharp
+_rentals.FindAsync(r => r.Id == rentalId && r.CustomerId == customerId)
+```
+
+| Utilisateur | Avant | Après |
+|---|---|---|
+| Client A, propriétaire | `200` | `200` |
+| Client B | `200` | `404` |
+| Non connecté | connexion | connexion |
+
+Nous renvoyons `404` et pas `403`, pour ne pas indiquer qu'une location existe avec ce numéro. `customerId` vient du compte connecté, jamais de l'URL ou d'un formulaire.

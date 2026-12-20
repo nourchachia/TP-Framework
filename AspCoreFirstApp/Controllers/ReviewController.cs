@@ -1,5 +1,6 @@
 using AspCoreFirstApp.Models;
 using AspCoreFirstApp.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AspCoreFirstApp.Controllers;
@@ -23,7 +24,7 @@ public class ReviewController : Controller
         }
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
+    [Authorize, HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Add(int movieId, string? author, int rating, string? comment, string? tags)
     {
         try

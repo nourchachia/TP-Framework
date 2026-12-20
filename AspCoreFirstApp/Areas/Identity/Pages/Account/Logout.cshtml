@@ -1,0 +1,16 @@
+@page
+@model LogoutModel
+@{ ViewData["Title"] = "Déconnexion"; }
+
+<h1>Déconnexion</h1>
+
+@if (User.Identity?.IsAuthenticated == true)
+{
+    <form method="post">
+        <button type="submit" class="btn btn-primary">Se déconnecter</button>
+    </form>
+}
+else
+{
+    <p>Vous êtes déconnecté.</p>
+}

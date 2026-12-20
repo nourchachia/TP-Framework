@@ -1,26 +1,23 @@
 using AspCoreFirstApp.Models;
 using AspCoreFirstApp.Services;
 using AspCoreFirstApp.ViewModels;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace AspCoreFirstApp.Controllers;
 
+[Authorize(Roles = "Admin")]
 public class MovieController : Controller
 {
     private readonly IMovieService _movies;
     private readonly IGenreService _genres;
-    private readonly IRentalService _rentals;
-    private readonly ICustomerService _customers;
     private readonly IReviewService _reviews;
 
-    public MovieController(IMovieService movies, IGenreService genres, IRentalService rentals,
-        ICustomerService customers, IReviewService reviews)
+    public MovieController(IMovieService movies, IGenreService genres, IReviewService reviews)
     {
         _movies = movies;
         _genres = genres;
-        _rentals = rentals;
-        _customers = customers;
         _reviews = reviews;
     }
 
@@ -31,6 +28,7 @@ public class MovieController : Controller
     }
 
     // READ : liste avec tri et pagination
+    [AllowAnonymous]
     public async Task<IActionResult> Index(string? sortOrder, int page = 1, int pageSize = 5)
     {
         ViewData["SortOrder"] = sortOrder;
@@ -41,6 +39,7 @@ public class MovieController : Controller
     }
 
     // Recherche : tous les filtres sont optionnels
+    [AllowAnonymous]
     public async Task<IActionResult> Search(string? keyword, Guid? genreId, bool onlyAvailable = false)
     {
         await LoadGenresAsync(genreId);
@@ -49,7 +48,8 @@ public class MovieController : Controller
         return View(await _movies.SearchAsync(keyword, genreId, onlyAvailable));
     }
 
-    // Details : film (SQL Server) + avis et moyenne (MongoDB) + clients (base location)
+    // Details : film (SQL Server) + avis et moyenne (MongoDB)
+    [AllowAnonymous]
     public async Task<IActionResult> Details(int? id)
     {
         if (id == null) return NotFound();
@@ -68,24 +68,7 @@ public class MovieController : Controller
             vm.ReviewsError = "Les avis sont indisponibles (MongoDB ne répond pas).";
         }
 
-        vm.Customers = (await _customers.GetListAsync())
-            .Select(c => new SelectListItem { Text = c.Name, Value = c.Id.ToString() })
-            .ToList();
-
         return View(vm);
-    }
-
-    // RENT : opération sur deux bases, déléguée à RentalService
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Rent(int id, int customerId)
-    {
-        var result = await _rentals.RentAsync(id, customerId);
-        if (result.Success)
-            TempData["RentSuccess"] = "Film loué avec succès.";
-        else
-            TempData["RentError"] = result.Error;
-
-        return RedirectToAction(nameof(Details), new { id });
     }
 
     // CREATE
@@ -158,6 +141,7 @@ public class MovieController : Controller
     }
 
     // TP1 : route par attribut avec contraintes
+    [AllowAnonymous]
     [Route("Movie/released/{year:int:length(4)}/{month:int:range(1,12)?}")]
     public IActionResult ByRelease(int? month, int year)
     {

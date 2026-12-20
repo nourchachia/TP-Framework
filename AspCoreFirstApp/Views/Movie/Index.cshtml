@@ -14,7 +14,10 @@
 <div class="movie-list">
     <h2 class="mb-3">Liste des Films</h2>
     <p>
-        <a asp-action="Create">Nouveau film</a> |
+        @if (User.IsInRole("Admin"))
+        {
+            <a asp-action="Create">Nouveau film</a> <span>|</span>
+        }
         <a asp-action="Search">Rechercher</a>
     </p>
 
@@ -42,8 +45,11 @@
                     else { <span class="badge bg-secondary">Loué</span> }
                 </td>
                 <td>
-                    <a asp-action="Edit" asp-route-id="@item.Id">Modifier</a> |
-                    <a asp-action="Delete" asp-route-id="@item.Id">Supprimer</a>
+                    @if (User.IsInRole("Admin"))
+                    {
+                        <a asp-action="Edit" asp-route-id="@item.Id">Modifier</a> <span>|</span>
+                        <a asp-action="Delete" asp-route-id="@item.Id">Supprimer</a>
+                    }
                 </td>
             </tr>
         }
