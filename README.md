@@ -4,6 +4,15 @@ Travaux pratiques du module Frameworks de développement (GL3), réalisés avec 
 
 Le projet est une petite application de gestion de films, `AspCoreFirstApp`, qui évolue d'un TP à l'autre : d'abord des pages MVC avec des données en mémoire, puis une base SQL Server, la location de films, les avis dans MongoDB, et enfin une architecture en couches avec authentification.
 
+## Membres de l'équipe
+
+- Nour Chachia
+- Abdelaziz Mseddi
+- Badis Bouali
+- Oussema Ben Arfa
+- Seifeddine Bhiri
+- Mohamed Amine Kallel
+
 ## Les branches
 
 Chaque TP est dans sa propre branche. La branche `main` ne contient que cette présentation.
