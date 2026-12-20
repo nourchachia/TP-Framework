@@ -66,8 +66,6 @@ public class CustomerService : ICustomerService
         await _customers.SaveChangesAsync();
     }
 
-    // ---------- Client lié à un compte ----------
-
     public async Task<int?> GetCustomerIdAsync(string userId) =>
         (await _userManager.FindByIdAsync(userId))?.CustomerId;
 

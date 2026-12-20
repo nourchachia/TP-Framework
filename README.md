@@ -30,6 +30,8 @@ dotnet user-secrets set "Admin:Password" "VotreMotDePasse"
 dotnet run
 ```
 
+Si les bases du TP3 existent déjà sur la machine, elles sont réutilisées. Si ce sont celles du TP2, il faut d'abord les supprimer avec `dotnet ef database drop`, pour `CatalogDbContext` puis `RentalDbContext`, car l'Id des genres a changé de type.
+
 Le mot de passe de l'administrateur doit avoir au moins 8 caractères, avec une majuscule, une minuscule et un chiffre. Le compte `admin@cinema.tn` est créé au premier démarrage.
 
 Le mot de passe n'est pas dans le dépôt, comme demandé dans l'énoncé. Chacun choisit donc le sien avec la commande ci-dessus, et il n'est valable que sur sa machine. Pour tester en tant que client, il suffit de créer un compte avec la page d'inscription.
@@ -137,16 +139,17 @@ Elles sont dans les services, en syntaxe méthode.
 | 5 | `MovieService.GetMovieListAsync` | `Select` |
 | 6 | `GenreService.GetMovieCountByGenreAsync` | `GroupBy`, `Count`, `OrderByDescending` |
 | 7 | `MovieService.SearchAsync` | `Where` chaînés |
-| 8 | `GenreService.CanDeleteGenreAsync` | `Any` |
+| 8 | `GenreService.CanDeleteGenreAsync` | `Any` (ou `All`) |
 | 9 | `RentalService.GetLastRentalsAsync` | `OrderByDescending`, `Take` |
 | 10 | `MovieService.GetMostRentedMoviesAsync` | `GroupBy`, `Count`, `Take` |
 | 11 | `MovieService.GetNeverRentedMoviesAsync` | `Contains`, deux contextes |
 | 12 | `RentalService.GetAverageRentalsPerCustomerAsync` | `Average`, `Count` |
 
-Trois points à noter :
+Quelques remarques :
 
 - **Requête 6** : grouper directement les films ferait disparaître les genres vides. On part donc des genres, avec `DefaultIfEmpty()` qui donne un `LEFT JOIN`.
-- **Requête 8** : elle est utilisée par la suppression d'un genre, qui affiche un message si le genre contient encore des films.
+- **Requête 7** : pour ignorer la casse, le mot cherché et le nom du film sont mis en minuscules avec `ToLower()`.
+- **Requête 8** : elle sert à la suppression d'un genre, qui affiche un message si le genre contient encore des films. `!Any(m => m.GenreId == id)` revient à écrire `All(m => m.GenreId != id)`. Nous avons gardé `Any`, plus simple à lire.
 - **Requête 12** : on part des clients et pas des locations, sinon les clients sans location ne seraient pas comptés dans la moyenne.
 
 ### SQL de la requête 4
@@ -487,6 +490,8 @@ Le bouton « Louer » disparaît quand le film est loué. Nous avons donc ouvert
 ![Liste des utilisateurs](captures/08-utilisateurs.jpg)
 
 # Ce qui n'a pas marché et comment nous l'avons résolu
+
+Tous ces problèmes sont résolus aujourd'hui.
 
 **L'application ne démarrait pas avec le repository générique.** L'enregistrement donné dans l'énoncé demande un `DbContext`, qui n'est pas enregistré. Nous avons créé un repository par contexte (voir Q1).
 

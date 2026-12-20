@@ -16,8 +16,6 @@ public class MovieService : IMovieService
         _rentals = rentals;
     }
 
-    // ---------- Gestion du catalogue ----------
-
     public Task<PagedList<Movie>> GetPageAsync(string? sortOrder, int page, int pageSize) =>
         ToPagedListAsync(Sort(_movies.Query().Include(m => m.Genre), sortOrder), page, pageSize);
 
@@ -53,8 +51,6 @@ public class MovieService : IMovieService
         await _movies.SaveChangesAsync();
         return true;
     }
-
-    // ---------- Requêtes LINQ ----------
 
     // 1. Films d'un genre choisi par l'utilisateur
     public Task<List<Movie>> GetByGenreNameAsync(string genreName) =>
@@ -171,8 +167,6 @@ public class MovieService : IMovieService
             .OrderBy(m => m.Name)
             .ToListAsync();
     }
-
-    // ---------- Tri et pagination ----------
 
     private static IQueryable<Movie> Sort(IQueryable<Movie> query, string? sortOrder)
     {
