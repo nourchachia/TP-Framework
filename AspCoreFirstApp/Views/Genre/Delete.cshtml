@@ -1,0 +1,11 @@
+@model Genre
+@{ ViewData["Title"] = "Supprimer le genre"; }
+
+<h1>Supprimer ce genre ?</h1>
+<p><strong>@Model.Name</strong></p>
+
+<form asp-action="Delete" asp-route-id="@Model.Id">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <button type="submit" class="btn btn-danger">Supprimer</button>
+    <a asp-action="Index">Annuler</a>
+</form>

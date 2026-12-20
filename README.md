@@ -1,8 +1,8 @@
-# TP3 : relations, seed et location sur deux bases
+# TP4 : architecture en couches, LINQ et Identity
 
 Présentation du projet et liste des autres TP : [branche `main`](https://github.com/nourchachia/TP-Framework).
 
-Ce TP reprend le projet du [TP2](https://github.com/nourchachia/TP-Framework/tree/TP2). Il ajoute les abonnements des clients, le seed, la location d'un film et les avis sur la page du film.
+Ce TP reprend le projet du [TP3](https://github.com/nourchachia/TP-Framework/tree/TP3) et le découpe en services et repositories.
 
 ## Lancer le projet
 
@@ -12,132 +12,204 @@ Il faut le SDK .NET 10, SQL Server LocalDB, l'outil `dotnet-ef` et MongoDB, par 
 docker run -d --name mongo -p 27017:27017 mongo
 ```
 
-Dans le TP2, l'Id d'un genre était un `int`. C'est maintenant un `Guid`, et SQL Server ne sait pas convertir une colonne `int` en `uniqueidentifier`. L'historique des migrations du catalogue repart donc de zéro. Si les bases du TP2 existent sur la machine, il faut les supprimer avant :
+Puis :
 
 ```
 cd AspCoreFirstApp
-dotnet ef database drop --context ApplicationDbContext
-dotnet ef database drop --context RentalDbContext
-```
-
-Ensuite :
-
-```
-dotnet ef database update --context ApplicationDbContext
+dotnet ef database update --context CatalogDbContext
 dotnet ef database update --context RentalDbContext
 dotnet run
 ```
 
-L'application est sur http://localhost:5082, avec 3 genres, 3 films, 3 abonnements et 2 clients déjà présents.
-
-## Pages
+L'application est sur http://localhost:5082.
 
 | URL | Contenu |
 |---|---|
-| `/Movie` | liste des films avec genre et statut |
-| `/Movie/Details/1` | détails, location, avis et note moyenne |
-| `/Movie/Create` | ajout d'un film, avec messages d'erreur en français |
-| `/Customer` | clients, méthode 1 (`Include`) |
-| `/Customer/IndexSelect` | clients, méthode 2 (`Select` vers un ViewModel) |
-| `/Customer/Create` | ajout d'un client |
-| `/Customer/MovieCustomers/1` | clients ayant loué un film (page du TP1, maintenant lue dans la base) |
+| `/Linq` | résultats des requêtes 1 à 12 et de l'historique d'un client |
+| `/Movie/Search` | recherche avec filtres optionnels (requête 7) |
+| `/Genre` | ajout, modification et suppression des genres |
 
-## 1. Bases de données
+Les pages des TP précédents sont toujours là.
 
-`Customer` n'a jamais été dans `ApplicationDbContext`, donc la migration `CatalogV2` demandée par l'énoncé est vide. Côté location, `AddMembershipType` crée la table des abonnements et ajoute `Email` et `MembershipTypeId` aux clients.
+# Partie I : services et repositories
 
-### Relations et DeleteBehavior
-
-La relation Genre-Movie est configurée avec l'API Fluent dans `ApplicationDbContext`. Elle était en `Cascade` : supprimer un genre aurait supprimé tous ses films sans avertissement. Nous l'avons passée en `Restrict` (migration `RestrictGenreDelete`). La base refuse maintenant de supprimer un genre qui contient des films :
+## Organisation
 
 ```
-The DELETE statement conflicted with the REFERENCE constraint "FK_Movies_Genres_GenreId".
+Controllers -> Services -> Repositories -> DbContext
 ```
 
-Les relations MembershipType-Customer et Customer-Rental sont déduites par convention et restent en `Cascade`. L'application n'a pas de page pour supprimer un client ou un abonnement.
+Aucun contrôleur n'utilise de `DbContext`. `ApplicationDbContext` s'appelle maintenant `CatalogDbContext`, comme dans l'énoncé. Le contexte a changé de nom mais pas la base, donc les migrations existantes restent valables.
 
-`Rental.MovieId` pointe vers une autre base, donc aucune clé étrangère ne le protège. C'est le code qui vérifie : `MovieController.DeleteConfirmed` refuse de supprimer un film loué.
+| Dossier | Contenu |
+|---|---|
+| `Repositories/` | `GenericRepository<T>`, `CatalogRepository<T>`, `RentalRepository<T>`, `MovieRepository`, `ReviewRepository` |
+| `Services/` | `MovieService`, `GenreService`, `CustomerService`, `RentalService`, `ReviewService` |
 
-## 2. Clients
+## Q1. Pourquoi une InvalidOperationException ?
 
-### Include ou Select
+Avec l'enregistrement de l'énoncé :
 
-SQL obtenu avec `ToQueryString()`, affiché aussi en bas des deux pages.
+```csharp
+builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
+```
 
-Méthode 1, `Include` :
+l'application s'arrête au démarrage avec :
+
+```
+Unable to resolve service for type 'Microsoft.EntityFrameworkCore.DbContext'
+while attempting to activate 'GenericRepository`1[AspCoreFirstApp.Models.Rental]'.
+```
+
+Le constructeur de `GenericRepository<T>` demande un `DbContext`. Or `AddDbContext<CatalogDbContext>` enregistre le type `CatalogDbContext`, pas sa classe mère `DbContext`. Le conteneur cherche le type exact et ne trouve rien.
+
+Ajouter un enregistrement pour `DbContext` ne suffirait pas. Il y a deux contextes, et un seul serait choisi pour toutes les entités. Avec `CatalogDbContext`, le repository de `Rental` échouerait, car `Rental` n'est pas dans ce modèle.
+
+**Notre solution** : un repository par contexte, qui hérite du générique et reçoit le bon contexte.
+
+```csharp
+public class CatalogRepository<T> : GenericRepository<T> where T : class
+{
+    public CatalogRepository(CatalogDbContext context) : base(context) { }
+}
+```
+
+`Program.cs` relie ensuite chaque entité à son contexte :
+
+```csharp
+builder.Services.AddScoped<IGenericRepository<Genre>, CatalogRepository<Genre>>();
+builder.Services.AddScoped<IGenericRepository<Rental>, RentalRepository<Rental>>();
+```
+
+**L'alternative** est un paramètre de type supplémentaire, `IGenericRepository<T, TContext>`. Elle demande une seule ligne d'enregistrement, mais les services devraient alors écrire `IGenericRepository<Rental, RentalDbContext>`. Ils connaîtraient donc le contexte, ce que la règle de dépendance cherche à éviter. Avec notre solution, ils demandent seulement `IGenericRepository<Rental>`. L'inconvénient est une ligne de plus dans `Program.cs` pour chaque nouvelle entité.
+
+## Q2. Où appeler SaveChangesAsync ?
+
+Dans le service. `AddAsync`, `Update` et `Remove` préparent la modification, et le service décide quand enregistrer :
+
+```csharp
+_movies.Remove(movie);
+await _movies.SaveChangesAsync();
+```
+
+- **Dans chaque méthode du repository** : chaque ajout ou suppression serait enregistré tout de suite. Un service qui fait deux modifications liées ne pourrait plus les enregistrer ensemble, dans une seule transaction.
+- **Dans le service** : c'est lui qui connaît l'opération complète. Dans `RentalService`, l'ordre des deux enregistrements est important, puisqu'il faut d'abord réserver le film, puis créer la location.
+- **Dans une classe Unit of Work** : utile quand un service modifie plusieurs repositories du même contexte. Ici aucun service ne le fait, et `DbContext` joue déjà ce rôle. Une Unit of Work ne rendrait pas non plus atomique une écriture sur deux bases.
+
+Le service n'a pas accès au `DbContext`, donc `SaveChangesAsync()` est exposée par le repository. Elle enregistre tout le contexte, pas seulement l'entité `T`.
+
+## Q3. Pourquoi IReviewRepository n'hérite pas de IGenericRepository<T> ?
+
+`IGenericRepository<T>` est conçu pour EF Core, et les avis sont dans MongoDB :
+
+- `Update`, `Remove` et `SaveChangesAsync` supposent un contexte qui suit les modifications. Avec le driver MongoDB, `InsertOneAsync` écrit immédiatement, il n'y a rien à enregistrer ensuite.
+- `Query()` retourne un `IQueryable` utilisé avec `Include` et `ToListAsync` d'EF Core, qui ne fonctionnent pas sur une collection MongoDB.
+- L'application ne modifie et ne supprime jamais un avis. Il faudrait écrire ces méthodes avec `NotSupportedException`.
+
+`IReviewRepository` contient donc seulement ce qui sert : lire les avis d'un film, en ajouter un, calculer la moyenne.
+
+## Requêtes LINQ
+
+Elles sont dans les services, en syntaxe méthode.
+
+| N° | Méthode | Opérateurs |
+|---|---|---|
+| 1 | `MovieService.GetByGenreNameAsync` | `Where`, `OrderBy` |
+| 2 | `MovieService.GetAllSortedAsync` | `OrderBy`, `ThenBy` |
+| 3 | `MovieService.GetByGenreIdAsync` | `Where`, `Include` |
+| 4 | `MovieService.GetAvailableByGenreAsync` | `Where`, `OrderBy`, `Skip`, `Take` |
+| 5 | `MovieService.GetMovieListAsync` | `Select` |
+| 6 | `GenreService.GetMovieCountByGenreAsync` | `GroupBy`, `Count`, `OrderByDescending` |
+| 7 | `MovieService.SearchAsync` | `Where` chaînés |
+| 8 | `GenreService.CanDeleteGenreAsync` | `Any` |
+| 9 | `RentalService.GetLastRentalsAsync` | `OrderByDescending`, `Take` |
+| 10 | `MovieService.GetMostRentedMoviesAsync` | `GroupBy`, `Count`, `Take` |
+| 11 | `MovieService.GetNeverRentedMoviesAsync` | `Contains`, deux contextes |
+| 12 | `RentalService.GetAverageRentalsPerCustomerAsync` | `Average`, `Count` |
+
+Trois points à noter :
+
+- **Requête 6** : grouper directement les films ferait disparaître les genres vides. On part donc des genres, avec `DefaultIfEmpty()` qui donne un `LEFT JOIN`.
+- **Requête 8** : elle est utilisée par la suppression d'un genre, qui affiche un message si le genre contient encore des films.
+- **Requête 12** : on part des clients et pas des locations, sinon les clients sans location ne seraient pas comptés dans la moyenne.
+
+### SQL de la requête 4
+
+Obtenu avec `ToQueryString()` et affiché en bas de `/Linq` :
 
 ```sql
-SELECT [c].[Id], [c].[Email], [c].[MembershipTypeId], [c].[Name], [m].[Id], [m].[DiscountPercent], [m].[Name]
-FROM [rental].[Customers] AS [c]
-INNER JOIN [rental].[MembershipTypes] AS [m] ON [c].[MembershipTypeId] = [m].[Id]
-ORDER BY [c].[Name]
+SELECT [m0].[Id], [m0].[GenreId], [m0].[IsAvailable], [m0].[Name], [g].[Id], [g].[Name]
+FROM (
+    SELECT [m].[Id], [m].[GenreId], [m].[IsAvailable], [m].[Name]
+    FROM [Movies] AS [m]
+    WHERE [m].[GenreId] = @genreId AND [m].[IsAvailable] = CAST(1 AS bit)
+    ORDER BY [m].[Name], [m].[Id]
+    OFFSET @p ROWS FETCH NEXT @p2 ROWS ONLY
+) AS [m0]
+INNER JOIN [Genres] AS [g] ON [m0].[GenreId] = [g].[Id]
+ORDER BY [m0].[Name], [m0].[Id]
 ```
 
-Méthode 2, `Select` :
+`Skip` devient `OFFSET @p ROWS` et `Take` devient `FETCH NEXT @p2 ROWS ONLY`. Ils sont dans la sous-requête, donc la base choisit d'abord les films de la page, puis fait la jointure avec les genres.
+
+### Avec un ToList() trop tôt
+
+`GetAvailableByGenreTooEarlyAsync` appelle `ToListAsync()` avant le filtre. Le SQL devient :
 
 ```sql
-SELECT [c].[Id], [c].[Name], [c].[Email], [m].[Name] AS [MembershipName], [m].[DiscountPercent]
-FROM [rental].[Customers] AS [c]
-INNER JOIN [rental].[MembershipTypes] AS [m] ON [c].[MembershipTypeId] = [m].[Id]
-ORDER BY [c].[Name]
+SELECT [m].[Id], [m].[GenreId], [m].[IsAvailable], [m].[Name], [g].[Id], [g].[Name]
+FROM [Movies] AS [m]
+INNER JOIN [Genres] AS [g] ON [m].[GenreId] = [g].[Id]
 ```
 
-La jointure est la même dans les deux cas. `Include` lit toutes les colonnes des deux tables, car il reconstruit des objets `Customer` et `MembershipType` complets. `Select` ne lit que les colonnes utilisées. Ici la différence est de deux colonnes, mais elle compte si les tables sont larges. Avec `Select`, pas besoin d'`Include` : EF Core ajoute la jointure parce que la projection utilise `MembershipType`.
+Il n'y a plus ni `WHERE`, ni tri, ni pagination. Le résultat affiché est le même, mais tous les films sont chargés en mémoire, même pour une page de deux films.
 
-### AsNoTracking
+Une requête `IQueryable` a une exécution différée : `Where`, `OrderBy` ou `Skip` ne font que la compléter. Elle est envoyée à la base quand on demande le résultat, avec `ToListAsync()`, `CountAsync()` ou un `foreach`. Après `ToListAsync()`, on travaille sur une liste en mémoire, et EF Core ne peut plus traduire la suite en SQL.
 
-Par défaut, EF Core garde une copie de chaque entité lue pour détecter les modifications au moment de `SaveChanges`. `AsNoTracking()` désactive ce suivi. Le SQL ne change pas, mais la lecture utilise moins de mémoire. C'est adapté à une page d'affichage. En contrepartie, modifier un objet lu ainsi puis appeler `SaveChanges` n'enregistre rien.
+`SearchAsync` profite de cette exécution différée : les filtres sont ajoutés un par un, et une seule requête part à la fin.
 
-`IndexSelect` n'en a pas besoin : le résultat est un ViewModel, pas une entité, et n'est donc pas suivi.
+## Q4. Un service sur deux contextes
 
-### ModelState
+`Rental` est dans `CinemaRentalDb` et `Movie` dans `CinemaDb`. Nous avons essayé un `Join` entre les deux :
 
-En envoyant un nom vide, un email incorrect et du texte à la place de l'abonnement, la liste affiche :
+```
+InvalidOperationException: Cannot use multiple context instances within a single query
+execution. Ensure the query uses a single context instance.
+```
 
-- The Name field is required.
-- The Email field is not a valid e-mail address.
-- The value 'texte' is not valid for MembershipTypeId.
+Un `DbContext` a son propre modèle et sa propre connexion. EF Core traduit une requête pour un seul contexte, et ne peut pas savoir que les deux bases sont sur le même serveur. Elles pourraient d'ailleurs être sur deux machines différentes.
 
-Les deux premiers messages sont des erreurs de validation, qui viennent des attributs `[Required]` et `[EmailAddress]`. Le troisième est une erreur de liaison : `texte` ne peut pas être converti en `int`.
-
-`ModelState.Values` contient une entrée par champ, chacune avec sa liste d'erreurs. `SelectMany` les réunit en une seule liste et `Select` garde le message. La vue affiche donc toutes les erreurs en haut du formulaire, en plus du message sous chaque champ. Il faut aussi recharger les abonnements avant de renvoyer la vue, car `ViewBag` ne survit pas d'une requête à l'autre.
-
-## 3. Seed
-
-Les genres viennent de `Data/Seed/genres.json`, les films et les clients sont écrits dans `OnModelCreating`.
-
-Dans la première version du seed, les genres de Inception et Gladiator étaient inversés. Après correction, la migration `FixMovieGenres` ne contient que deux `UpdateData`, un par film. Cela montre le rôle des clés explicites : EF Core compare l'ancien et le nouveau modèle, et sait quelles lignes modifier.
-
-## 4. Location d'un film
-
-`RentalService.RentAsync` écrit dans deux bases :
-
-1. `CinemaDb` : `IsAvailable` passe à `false` ;
-2. `CinemaRentalDb` : une ligne est ajoutée dans `Rentals`.
-
-Chaque `SaveChangesAsync` est une transaction, mais il n'y a pas de transaction commune aux deux bases. Il faut donc gérer deux problèmes.
-
-**Deux clients louent le même film en même temps.** `IsAvailable` est un jeton de concurrence, donc EF Core l'ajoute dans le `WHERE` :
+`RentalService.GetRentalHistoryAsync` fait donc deux requêtes, puis assemble le résultat en mémoire :
 
 ```sql
-UPDATE [Movies] SET [IsAvailable] = @p0
-OUTPUT 1
-WHERE [Id] = @p1 AND [IsAvailable] = @p2;
+SELECT [r].[Id], [r].[CustomerId], [r].[MovieId], [r].[RentedAt]
+FROM [rental].[Rentals] AS [r]
+WHERE [r].[CustomerId] = @customerId
+ORDER BY [r].[RentedAt] DESC
+
+SELECT [m].[Id], [m].[GenreId], [m].[IsAvailable], [m].[Name]
+FROM [Movies] AS [m]
+WHERE [m].[Id] IN (@ids1, @ids2, @ids3)
 ```
 
-Si un autre client a loué le film entre la lecture et l'écriture, aucune ligne n'est modifiée. EF Core lève une `DbUpdateConcurrencyException` et le service renvoie « Ce film vient d'être loué par un autre client. ». Pour le vérifier, nous avons gardé le film verrouillé dans une transaction SQL pendant la location : le message s'affiche et aucune ligne n'est ajoutée dans `Rentals`.
+Le piège est le « N+1 » : une requête pour les locations, puis une requête par location pour trouver le titre. Un client avec 100 locations donnerait 101 requêtes. Ici il y en a toujours deux, grâce à `ids.Contains(m.Id)` qui devient un `IN`. Les titres sont mis dans un dictionnaire pour les retrouver par Id.
 
-**La deuxième écriture échoue.** Le film serait indisponible sans location correspondante. Le service fait alors une compensation : il remet `IsAvailable` à `true` et renvoie un message d'erreur. Nous l'avons testé en renommant la table `Rentals` avant de louer : le film est resté disponible.
+Un film supprimé du catalogue peut encore avoir des locations, car il n'y a pas de clé étrangère entre les bases. Dans ce cas, l'historique affiche « Film supprimé ».
 
-La compensation n'est pas aussi sûre qu'une transaction. Si l'application s'arrête entre les deux écritures, le film reste indisponible.
+## Q5. MovieService en singleton
 
-## 5. Avis dans MongoDB
+Un singleton est créé une seule fois pour toute l'application. `CatalogDbContext` est *scoped* : il est créé à chaque requête HTTP, puis libéré. Si `MovieService` est un singleton, il garde le premier contexte reçu jusqu'à l'arrêt de l'application. C'est une *captive dependency* : un service de courte durée est retenu par un service de longue durée.
 
-`ReviewService` récupère les avis d'un film, en ajoute un, et calcule la moyenne. La moyenne est calculée par MongoDB avec une agrégation (`$match` puis `$group`), pas en chargeant tous les avis dans l'application.
+**En développement**, l'application refuse de démarrer, car ASP.NET Core vérifie les durées de vie :
 
-`MovieController.Details` lit le film dans SQL Server, puis les avis et la moyenne dans MongoDB, et transmet le tout avec `MovieDetailsViewModel`. Si MongoDB est arrêté, la page s'affiche quand même avec un message à la place des avis.
+```
+Cannot consume scoped service 'AspCoreFirstApp.Repositories.IMovieRepository'
+from singleton 'AspCoreFirstApp.Services.IMovieService'.
+```
 
-Le tableau qui compare SQL Server et MongoDB (schéma, relations, transactions, migrations) est dans le README du [TP2](https://github.com/nourchachia/TP-Framework/tree/TP2). Ce TP ajoute deux remarques :
+**En production**, cette vérification est désactivée. L'application démarre et semble fonctionner, mais toutes les requêtes partagent le même contexte :
 
-- **Structure variable.** Nous avons ajouté un avis avec les champs `spoiler` et `langue` directement dans `mongosh`. Il s'affiche avec les autres, sans migration ni changement de code : les champs inconnus sont rangés dans la propriété `Extra` grâce à `[BsonExtraElements]`. Sans cet attribut, la lecture échouerait.
-- **Outillage.** `dotnet ef` ne concerne que SQL Server. Pour MongoDB, on regarde et on modifie les documents avec `mongosh` ou MongoDB Compass.
+- Avec 20 utilisateurs simultanés sur `/Movie`, 56 requêtes sur 60 ont échoué : `A second operation was started on this context instance before a previous operation completed`. Un `DbContext` ne supporte pas deux opérations en même temps. Avec `AddScoped`, les 60 ont réussi.
+- Le contexte garde en mémoire les films déjà modifiés. Nous avons modifié un film dans l'application, changé son statut directement en SQL, puis modifié le film à nouveau : `DbUpdateConcurrencyException`, car le contexte utilisait encore l'ancien statut.
+
+La solution est de garder `AddScoped` pour tous les services qui dépendent d'un `DbContext`. `ReviewRepository` peut être un singleton, car il n'utilise pas de `DbContext` et `MongoClient` est prévu pour être partagé.

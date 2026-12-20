@@ -6,12 +6,18 @@
 
 <table class="table">
     <thead>
-        <tr><th>Nom</th></tr>
+        <tr><th>Nom</th><th></th></tr>
     </thead>
     <tbody>
     @foreach (var item in Model)
     {
-        <tr><td>@item.Name</td></tr>
+        <tr>
+            <td>@item.Name</td>
+            <td>
+                <a asp-action="Edit" asp-route-id="@item.Id">Modifier</a> |
+                <a asp-action="Delete" asp-route-id="@item.Id">Supprimer</a>
+            </td>
+        </tr>
     }
     </tbody>
 </table>

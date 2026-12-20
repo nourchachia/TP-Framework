@@ -1,0 +1,82 @@
+@using AspCoreFirstApp.ViewModels
+@model LinqViewModel
+@{ ViewData["Title"] = "Requêtes LINQ"; }
+
+@functions {
+    string Names(IEnumerable<Movie> movies)
+    {
+        var names = string.Join(", ", movies.Select(m => m.Name + " (" + m.Genre?.Name + ")"));
+        return names == "" ? "aucun film" : names;
+    }
+}
+
+<h1>Requêtes LINQ</h1>
+
+<form asp-action="Index" method="get" class="row g-2 align-items-end my-3">
+    <div class="col-md-3">
+        <label class="form-label">Genre (1, 3, 4, 8)</label>
+        <select name="genreId" class="form-select" asp-items="(SelectList)ViewBag.Genres"></select>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label">Client (9, I.6)</label>
+        <select name="customerId" class="form-select" asp-items="(SelectList)ViewBag.Customers"></select>
+    </div>
+    <div class="col-md-2">
+        <label class="form-label">Tri (4)</label>
+        <select name="sortOrder" class="form-select">
+            <option value="">Nom croissant</option>
+            <option value="name_desc" selected="@(Model.SortOrder == "name_desc")">Nom décroissant</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <button type="submit" class="btn btn-primary">Afficher</button>
+    </div>
+</form>
+
+<table class="table">
+    <tbody>
+        <tr><th>1</th><td>Films du genre @Model.Genre.Name</td><td>@Names(Model.ByGenreName)</td></tr>
+        <tr><th>2</th><td>Tous les films, par nom puis genre</td><td>@Names(Model.AllSorted)</td></tr>
+        <tr><th>3</th><td>Films par GenreId</td><td>@Names(Model.ByGenreId)</td></tr>
+        <tr>
+            <th>4</th>
+            <td>Films disponibles du genre, page @Model.Available.Page / @Model.Available.TotalPages</td>
+            <td>
+                @Names(Model.Available.Items)
+                @for (var i = 1; i <= Model.Available.TotalPages; i++)
+                {
+                    <a asp-action="Index" asp-route-genreId="@Model.Genre.Id" asp-route-customerId="@Model.CustomerId"
+                       asp-route-sortOrder="@Model.SortOrder" asp-route-page="@i" class="ms-1">[@i]</a>
+                }
+            </td>
+        </tr>
+        <tr>
+            <th>5</th>
+            <td>Liste projetée (MovieListItemVm)</td>
+            <td>@string.Join(", ", Model.MovieList.Select(m => $"{m.Name} / {m.GenreName} / {(m.IsAvailable ? "disponible" : "loué")}"))</td>
+        </tr>
+        <tr><th>6</th><td>Nombre de films par genre</td><td>@string.Join(", ", Model.CountByGenre.Select(g => $"{g.GenreName} : {g.MovieCount}"))</td></tr>
+        <tr><th>7</th><td>Recherche avec filtres optionnels</td><td><a asp-controller="Movie" asp-action="Search">page de recherche</a></td></tr>
+        <tr><th>8</th><td>Le genre @Model.Genre.Name peut être supprimé</td><td>@(Model.CanDeleteGenre ? "oui" : "non")</td></tr>
+        <tr>
+            <th>9</th>
+            <td>3 dernières locations du client</td>
+            <td>@string.Join(", ", Model.LastRentals.Select(r => $"{r.MovieTitle} ({r.RentedAt.ToLocalTime():dd/MM/yyyy HH:mm})"))</td>
+        </tr>
+        <tr><th>10</th><td>Films les plus loués</td><td>@string.Join(", ", Model.MostRented.Select(m => $"{m.MovieTitle} : {m.RentalCount}"))</td></tr>
+        <tr><th>11</th><td>Films jamais loués</td><td>@Names(Model.NeverRented)</td></tr>
+        <tr><th>12</th><td>Nombre moyen de locations par client</td><td>@Model.AverageRentals.ToString("0.00")</td></tr>
+        <tr>
+            <th>I.6</th>
+            <td>Historique complet du client</td>
+            <td>@string.Join(", ", Model.History.Select(r => $"{r.MovieTitle} ({r.RentedAt.ToLocalTime():dd/MM/yyyy HH:mm})"))</td>
+        </tr>
+    </tbody>
+</table>
+
+<h5>SQL de la requête 4</h5>
+<pre class="bg-light p-2 border"><code>@Model.AvailableSql</code></pre>
+
+<h5>SQL de la requête 4 avec ToList() trop tôt</h5>
+<p>Même résultat : @Names(Model.AvailableTooEarly)</p>
+<pre class="bg-light p-2 border"><code>@Model.AvailableTooEarlySql</code></pre>

@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AspCoreFirstApp.Data;
 
-public class ApplicationDbContext : DbContext
+public class CatalogDbContext : DbContext
 {
-    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+    public CatalogDbContext(DbContextOptions<CatalogDbContext> options)
         : base(options) { }
 
     public DbSet<Movie> Movies => Set<Movie>();

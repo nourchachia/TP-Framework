@@ -1,0 +1,43 @@
+@model IEnumerable<Movie>
+@{
+    ViewData["Title"] = "Recherche";
+    var onlyAvailable = (bool)ViewData["OnlyAvailable"]!;
+}
+
+<h1>Rechercher un film</h1>
+
+<form asp-action="Search" method="get" class="row g-2 align-items-center my-3">
+    <div class="col-md-4">
+        <input name="keyword" value="@ViewData["Keyword"]" class="form-control" placeholder="Nom du film" />
+    </div>
+    <div class="col-md-3">
+        <select name="genreId" class="form-select" asp-items="(SelectList)ViewBag.Genres">
+            <option value="">Tous les genres</option>
+        </select>
+    </div>
+    <div class="col-auto form-check ms-2">
+        <input type="checkbox" name="onlyAvailable" value="true" id="onlyAvailable" class="form-check-input" checked="@onlyAvailable" />
+        <label for="onlyAvailable" class="form-check-label">Disponibles seulement</label>
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-primary">Rechercher</button>
+    </div>
+</form>
+
+<table class="table">
+    <thead>
+        <tr><th>Nom</th><th>Genre</th><th>Statut</th></tr>
+    </thead>
+    <tbody>
+    @foreach (var m in Model)
+    {
+        <tr>
+            <td><a asp-action="Details" asp-route-id="@m.Id">@m.Name</a></td>
+            <td>@m.Genre?.Name</td>
+            <td>@(m.IsAvailable ? "Disponible" : "Loué")</td>
+        </tr>
+    }
+    </tbody>
+</table>
+
+<p><a asp-action="Index">Retour à la liste</a></p>

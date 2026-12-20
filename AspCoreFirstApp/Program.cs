@@ -1,4 +1,6 @@
 using AspCoreFirstApp.Data;
+using AspCoreFirstApp.Models;
+using AspCoreFirstApp.Repositories;
 using AspCoreFirstApp.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,7 +9,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
+builder.Services.AddDbContext<CatalogDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection")));
 
@@ -16,8 +18,21 @@ builder.Services.AddDbContext<RentalDbContext>(options =>
         builder.Configuration.GetConnectionString("DefaultConnection2")));
 
 builder.Services.Configure<MongoSettings>(builder.Configuration.GetSection("Mongo"));
-builder.Services.AddSingleton<ReviewService>();
-builder.Services.AddScoped<RentalService>();
+
+// Repositories : chaque entité est reliée au repository de son contexte (voir Q1)
+builder.Services.AddScoped<IMovieRepository, MovieRepository>();
+builder.Services.AddScoped<IGenericRepository<Genre>, CatalogRepository<Genre>>();
+builder.Services.AddScoped<IGenericRepository<Customer>, RentalRepository<Customer>>();
+builder.Services.AddScoped<IGenericRepository<MembershipType>, RentalRepository<MembershipType>>();
+builder.Services.AddScoped<IGenericRepository<Rental>, RentalRepository<Rental>>();
+builder.Services.AddSingleton<IReviewRepository, ReviewRepository>();
+
+// Services
+builder.Services.AddScoped<IMovieService, MovieService>();
+builder.Services.AddScoped<IGenreService, GenreService>();
+builder.Services.AddScoped<ICustomerService, CustomerService>();
+builder.Services.AddScoped<IRentalService, RentalService>();
+builder.Services.AddScoped<IReviewService, ReviewService>();
 
 var app = builder.Build();
 

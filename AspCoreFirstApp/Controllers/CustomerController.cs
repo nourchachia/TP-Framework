@@ -1,64 +1,44 @@
-using AspCoreFirstApp.Data;
 using AspCoreFirstApp.Models;
+using AspCoreFirstApp.Services;
 using AspCoreFirstApp.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using Microsoft.EntityFrameworkCore;
 
 namespace AspCoreFirstApp.Controllers;
 
 public class CustomerController : Controller
 {
-    private readonly RentalDbContext _db;
-    private readonly ApplicationDbContext _catalog;
+    private readonly ICustomerService _customers;
+    private readonly IMovieService _movies;
 
-    public CustomerController(RentalDbContext db, ApplicationDbContext catalog)
+    public CustomerController(ICustomerService customers, IMovieService movies)
     {
-        _db = db;
-        _catalog = catalog;
+        _customers = customers;
+        _movies = movies;
     }
 
-    // Méthode 1 : Include -> charge les entités Customer + MembershipType complètes
+    // Méthode 1 : Include
     public async Task<IActionResult> Index()
     {
-        var query = _db.Customers
-            .AsNoTracking()
-            .Include(c => c.MembershipType)
-            .OrderBy(c => c.Name);
-
-        ViewBag.Sql = query.ToQueryString();
-        var customers = await query.ToListAsync();
-        return View(customers);
+        ViewBag.Sql = _customers.GetAllWithMembershipSql();
+        return View(await _customers.GetAllWithMembershipAsync());
     }
 
-    // Méthode 2 : Select vers un ViewModel -> seules les colonnes utiles
+    // Méthode 2 : Select vers un ViewModel
     public async Task<IActionResult> IndexSelect()
     {
-        var query = _db.Customers
-            .OrderBy(c => c.Name)
-            .Select(c => new CustomerListItemViewModel
-            {
-                Id = c.Id,
-                Name = c.Name,
-                Email = c.Email,
-                MembershipName = c.MembershipType!.Name,
-                DiscountPercent = c.MembershipType.DiscountPercent
-            });
-
-        ViewBag.Sql = query.ToQueryString();
-        var customers = await query.ToListAsync();
-        return View(customers);
+        ViewBag.Sql = _customers.GetListSql();
+        return View(await _customers.GetListAsync());
     }
 
-    public IActionResult Create()
+    public async Task<IActionResult> Create()
     {
-        LoadMemberships();
+        await LoadMembershipsAsync();
         return View();
     }
 
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public IActionResult Create([Bind("Name,Email,MembershipTypeId")] Customer c)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create([Bind("Name,Email,MembershipTypeId")] Customer c)
     {
         if (!ModelState.IsValid)
         {
@@ -67,47 +47,40 @@ public class CustomerController : Controller
                 .Select(e => e.ErrorMessage)
                 .ToList();
 
-            LoadMemberships();
+            await LoadMembershipsAsync();
             return View(c);
         }
 
-        _db.Customers.Add(c);
-        _db.SaveChanges();
+        await _customers.CreateAsync(c);
         return RedirectToAction(nameof(Index));
     }
 
-    // TP1 : un film et ses clients, maintenant lus dans les deux bases
+    // TP1 : un film et les clients qui l'ont loué
     public async Task<IActionResult> MovieCustomers(int id)
     {
-        var movie = await _catalog.Movies.FindAsync(id);
+        var movie = await _movies.GetWithGenreAsync(id);
         if (movie == null) return NotFound();
 
-        var vm = new MovieCustomerViewModel
+        return View(new MovieCustomerViewModel
         {
             Movie = movie,
-            Customers = await _db.Customers
-                .AsNoTracking()
-                .Where(c => c.Rentals.Any(r => r.MovieId == id))
-                .OrderBy(c => c.Name)
-                .ToListAsync()
-        };
-        return View(vm);
+            Customers = await _customers.GetByMovieAsync(id)
+        });
     }
 
     // TP1
     public async Task<IActionResult> CustomerDetails(int id)
     {
-        var customer = await _db.Customers.FindAsync(id);
+        var customer = await _customers.GetByIdAsync(id);
         if (customer == null)
             return Content("Client introuvable");
 
         return Content(customer.Name);
     }
 
-    private void LoadMemberships()
+    private async Task LoadMembershipsAsync()
     {
-        ViewBag.Memberships = _db.MembershipTypes
-            .AsNoTracking()
+        ViewBag.Memberships = (await _customers.GetMembershipTypesAsync())
             .Select(m => new SelectListItem { Text = m.Name, Value = m.Id.ToString() })
             .ToList();
     }

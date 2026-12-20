@@ -1,9 +1,6 @@
-@model IEnumerable<Movie>
+@model AspCoreFirstApp.ViewModels.PagedList<Movie>
 @{
     ViewData["Title"] = "Films";
-    var currentPage = (int)ViewData["Page"]!;
-    var totalPages = (int)ViewData["TotalPages"]!;
-    var pageSize = (int)ViewData["PageSize"]!;
     var sort = ViewData["SortOrder"] as string;
 }
 
@@ -16,21 +13,24 @@
 
 <div class="movie-list">
     <h2 class="mb-3">Liste des Films</h2>
-    <p><a asp-action="Create">Nouveau film</a></p>
+    <p>
+        <a asp-action="Create">Nouveau film</a> |
+        <a asp-action="Search">Rechercher</a>
+    </p>
 
     <table class="table table-striped">
         <thead>
             <tr>
                 <th>ID</th>
-                <th><a asp-action="Index" asp-route-sortOrder="@ViewData["NameSort"]" asp-route-pageSize="@pageSize">Nom</a></th>
-                <th><a asp-action="Index" asp-route-sortOrder="@ViewData["GenreSort"]" asp-route-pageSize="@pageSize">Genre</a></th>
+                <th><a asp-action="Index" asp-route-sortOrder="@ViewData["NameSort"]" asp-route-pageSize="@Model.PageSize">Nom</a></th>
+                <th><a asp-action="Index" asp-route-sortOrder="@ViewData["GenreSort"]" asp-route-pageSize="@Model.PageSize">Genre</a></th>
                 <th>Image</th>
                 <th>Statut</th>
                 <th></th>
             </tr>
         </thead>
         <tbody>
-        @foreach (var item in Model)
+        @foreach (var item in Model.Items)
         {
             <tr>
                 <td>@item.Id</td>
@@ -51,10 +51,10 @@
     </table>
 
     <nav>
-        <a class="btn btn-outline-secondary @(currentPage <= 1 ? "disabled" : "")"
-           asp-action="Index" asp-route-sortOrder="@sort" asp-route-page="@(currentPage - 1)" asp-route-pageSize="@pageSize">Précédent</a>
-        <span class="mx-2">Page @currentPage / @totalPages</span>
-        <a class="btn btn-outline-secondary @(currentPage >= totalPages ? "disabled" : "")"
-           asp-action="Index" asp-route-sortOrder="@sort" asp-route-page="@(currentPage + 1)" asp-route-pageSize="@pageSize">Suivant</a>
+        <a class="btn btn-outline-secondary @(Model.Page <= 1 ? "disabled" : "")"
+           asp-action="Index" asp-route-sortOrder="@sort" asp-route-page="@(Model.Page - 1)" asp-route-pageSize="@Model.PageSize">Précédent</a>
+        <span class="mx-2">Page @Model.Page / @Model.TotalPages</span>
+        <a class="btn btn-outline-secondary @(Model.Page >= Model.TotalPages ? "disabled" : "")"
+           asp-action="Index" asp-route-sortOrder="@sort" asp-route-page="@(Model.Page + 1)" asp-route-pageSize="@Model.PageSize">Suivant</a>
     </nav>
 </div>
